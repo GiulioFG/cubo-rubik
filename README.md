@@ -1,0 +1,50 @@
+# Cubo · algoritmi
+
+Web app (PWA) per iPhone: gli algoritmi per risolvere il cubo di Rubik divisi per metodo e per
+passo — a strati (principiante), CFOP a 2 look, CFOP completo — con un cubo 3D che esegue ogni
+algoritmo. Si installa da Safari con «Condividi → Aggiungi alla schermata Home» e funziona offline.
+
+Convenzione: **giallo sopra, verde davanti**, bianco sotto.
+
+## Comandi
+
+```bash
+npm install
+npm run dev        # sviluppo (http://localhost:5173, anche da telefono sulla stessa rete)
+npm test           # 200 controlli sugli algoritmi (vedi sotto)
+npm run build      # build in dist/ (tsc + vite + service worker)
+npm run preview    # serve dist/ per provarla come in produzione
+```
+
+## Da dove vengono gli algoritmi, e chi li controlla
+
+- `src/dati/oll.ts`, `pll.ts`, `principiante.ts`, `duelook.ts`: scritti a mano.
+- `src/dati/f2l.ts`: **generato** da `node strumenti/genera-f2l.ts` (prova ~180.000 sequenze di
+  trigger reali e sceglie la più corta per ognuno dei 41 casi). Non modificarlo a mano.
+- `test/`: ogni algoritmo viene eseguito sul modello di cubing.js — lo stesso motore che anima il
+  3D. Le OLL devono essere 57 classi diverse e le PLL 21 (cioè tutte quelle che esistono), le F2L
+  41; ogni variante deve risolvere esattamente lo stesso caso del principale. Un refuso in una
+  sequenza di mosse fa fallire `npm test`.
+
+## Miniature e icone
+
+Le immagini in `public/miniature/` e `public/icone/` sono generate dalla pagina di servizio
+`strumenti/miniature.html` con lo stesso cubing.js dell'app. Quando cambia un algoritmo principale
+o una colorazione:
+
+```bash
+npm run dev -- --port 5173 --strictPort      # in un altro terminale
+python strumenti/fotografa-miniature.py      # serve playwright per Python
+```
+
+## Cose da sapere (già pagate)
+
+- **Mai spostare un `<twisty-player>` nel DOM**: cubing.js gli crea una seconda vista 3D a ogni
+  ricollegamento (si vedono due cubi). Un player nuovo per pagina; all'uscita il contesto WebGL
+  viene liberato (`src/componenti/riproduttore.ts`).
+- **Non passare `colorScheme: "dark"` al player**: aggiunge uno sfondo grigio opaco. Il tema lo
+  decide la pagina.
+- Le colorazioni per step di cubing.js («OLL», «PLL»…) assumono bianco sopra: con il giallo sopra
+  sbaglierebbero strato. Le nostre sono in `src/cubo/colorazioni.ts`, per pezzo.
+- Su iPhone l'app installata ha uno spazio suo, diverso da Safari: l'avanzamento non passa da uno
+  all'altro. C'è esporta/importa nella home.
