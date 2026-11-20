@@ -8,6 +8,8 @@
  * stesso, solo senza ricordare. Per non perdere niente c'è esporta/importa.
  */
 
+import type { Caso } from "./dati/tipi.ts";
+
 /** 0 = da imparare, 1 = sto imparando, 2 = imparato. */
 export type Livello = 0 | 1 | 2;
 
@@ -18,6 +20,11 @@ interface DatiCaso {
   p?: number;
   /** scatola del ripasso, 1..5: più alta = lo sai meglio, esce meno spesso */
   b?: number;
+  /**
+   * varianti scritte da te, già verificate e allineate (vedi cubo/verifica.ts). Nell'elenco del
+   * caso vengono DOPO quelle dei dati: l'indice `p` conta su [...dati, ...tue].
+   */
+  v?: string[];
 }
 
 interface Dati {
@@ -60,7 +67,18 @@ function caso(id: string): DatiCaso {
 /** Toglie le voci vuote, così il file esportato resta piccolo e leggibile. */
 function pulisci(id: string): void {
   const c = dati.casi[id];
-  if (c && !c.l && !c.p && !c.b) delete dati.casi[id];
+  if (c && !c.l && !c.p && !c.b && !c.v?.length) delete dati.casi[id];
+}
+
+/** Tutti gli algoritmi di un caso come li vede l'app: prima quelli dei dati, poi i tuoi. */
+export function algoritmiDi(c: Caso): string[] {
+  return [...c.algoritmi, ...(dati.casi[c.id]?.v ?? [])];
+}
+
+/** L'algoritmo preferito, anche se nel frattempo è sparita la variante a cui puntava. */
+export function algoritmoPreferito(c: Caso): string {
+  const tutti = algoritmiDi(c);
+  return tutti[Math.min(dati.casi[c.id]?.p ?? 0, tutti.length - 1)]!;
 }
 
 export const stato = {
@@ -79,6 +97,27 @@ export const stato = {
   },
   impostaPreferito(id: string, i: number): void {
     caso(id).p = i;
+    pulisci(id);
+    salva();
+  },
+  /** Le tue varianti di un caso (senza quelle dei dati). */
+  varianti(id: string): string[] {
+    return [...(dati.casi[id]?.v ?? [])];
+  },
+  aggiungiVariante(id: string, alg: string): void {
+    (caso(id).v ??= []).push(alg);
+    salva();
+  },
+  /**
+   * Toglie una tua variante. `indice` è nell'elenco completo del caso; `quanteDati` = quante
+   * vengono dai dati. Il preferito non deve finire a puntare su un'altra variante.
+   */
+  rimuoviVariante(id: string, indice: number, quanteDati: number): void {
+    const c = dati.casi[id];
+    if (!c?.v) return;
+    c.v.splice(indice - quanteDati, 1);
+    if (c.p === indice) c.p = 0;
+    else if ((c.p ?? 0) > indice) c.p! -= 1;
     pulisci(id);
     salva();
   },

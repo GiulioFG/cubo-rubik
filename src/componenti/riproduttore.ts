@@ -58,6 +58,8 @@ export interface Riproduttore {
   testo: HTMLElement;
   /** Mostra un caso: il cubo parte dal caso e l'algoritmo lo risolve. */
   mostra(alg: string, colorazione: Colorazione): Promise<void>;
+  /** Esegue `candidato` partendo dal caso mostrato da `principale` (vuoto = solo il caso). */
+  prova(principale: string, candidato: string, colorazione: Colorazione): Promise<void>;
   /** Solo una mossa o una sequenza a cubo risolto (pagina della notazione). */
   mostraMossa(alg: string): Promise<void>;
   play(): void;
@@ -170,6 +172,19 @@ export function creaRiproduttore(opzioni: { suggerimento?: boolean } = {}): Ripr
       scomposto = scomponi(alg);
       disegnaTesto();
       p.jumpToStart();
+    },
+    async prova(principale, candidato, colorazione) {
+      // Parte dal caso COME LO MOSTRA il principale ed esegue la sequenza scritta da te, anche
+      // se sbagliata: così vedi dove si rompe. (mostra() invece ricava la partenza dall'algoritmo.)
+      const kp = await puzzle();
+      p.pause();
+      p.experimentalSetupAlg = setupPerPlayer(kp, principale);
+      p.experimentalStickeringMaskOrbits = COLORAZIONI[colorazione];
+      p.alg = candidato;
+      scomposto = scomponi(candidato);
+      disegnaTesto();
+      p.jumpToStart();
+      if (candidato) avvia();
     },
     async mostraMossa(alg) {
       p.pause();

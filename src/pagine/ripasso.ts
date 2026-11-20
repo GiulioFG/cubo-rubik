@@ -2,7 +2,7 @@ import { creaRiproduttore } from "../componenti/riproduttore.ts";
 import { h } from "../componenti/ui.ts";
 import { TUTTI_I_CASI } from "../dati/indice-casi.ts";
 import type { Caso, Insieme } from "../dati/tipi.ts";
-import { stato } from "../stato.ts";
+import { algoritmoPreferito, stato } from "../stato.ts";
 import { etichettaCaso } from "./step.ts";
 
 const AMBITI: { id: string; nome: string; insiemi: Insieme[] }[] = [
@@ -78,7 +78,7 @@ export function paginaRipasso(vista: HTMLElement): () => void {
       return;
     }
     ultimo = c.id;
-    const alg = c.algoritmi[Math.min(stato.preferito(c.id), c.algoritmi.length - 1)]!;
+    const alg = algoritmoPreferito(c);
     const e = etichettaCaso(c);
     dentro.replaceChildren();
 

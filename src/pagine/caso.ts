@@ -1,9 +1,10 @@
+import { creaEditorVariante } from "../componenti/editor-variante.ts";
 import { creaRiproduttore } from "../componenti/riproduttore.ts";
 import { barra, h, osservaTitolo } from "../componenti/ui.ts";
 import { contaMosse } from "../cubo/mosse.ts";
 import { CASI } from "../dati/indice-casi.ts";
 import { METODI } from "../dati/metodi.ts";
-import { stato, type Livello } from "../stato.ts";
+import { algoritmiDi, stato, type Livello } from "../stato.ts";
 import { etichettaCaso } from "./step.ts";
 
 const LIVELLI: [Livello, string][] = [[0, "Da imparare"], [1, "Sto imparando"], [2, "Imparato"]];
@@ -19,36 +20,79 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
   const etichetta = etichettaCaso(c);
   const titolo = c.insieme === "oll" ? `OLL ${c.numero} · ${c.nome.replace(/ \d+$/, "")}` : c.insieme === "f2l" ? `F2L ${c.numero}` : c.nome;
   const r = creaRiproduttore({ suggerimento: true });
-  let scelto = Math.min(stato.preferito(c.id), c.algoritmi.length - 1);
+  const quanteDati = c.algoritmi.length;
+  let scelto = Math.min(stato.preferito(c.id), algoritmiDi(c).length - 1);
 
-  // --- algoritmo e varianti ---
+  // --- algoritmo e varianti (dei dati, poi le tue) ---
+  const schedaAlg = h("div", { class: "scheda scheda-alg" });
   const schede = h("div", { class: "schede-alt", role: "tablist" });
   const conta = h("span", { class: "conta-mosse" });
   const stella = h("button", { class: "preferito", "aria-pressed": "false" });
+  const elimina = h("button", { class: "elimina" }, "Elimina");
+  const azioni = h("div", { class: "riga-alg-azioni" }, conta, h("div", { class: "azioni-destra" }, elimina, stella));
+  let editor: HTMLElement | null = null;
+
+  const nomeScheda = (i: number) => (i === 0 ? "Principale" : i < quanteDati ? `Variante ${i}` : `Mia ${i - quanteDati + 1}`);
+
   function disegnaVarianti() {
-    schede.replaceChildren(...c!.algoritmi.map((_, i) =>
-      h("button", {
-        class: `scheda-alt${i === scelto ? " on" : ""}`, role: "tab", "aria-selected": String(i === scelto),
-        onclick: () => { scelto = i; aggiorna(); },
-      }, i === 0 ? "Principale" : `Variante ${i}`, stato.preferito(c!.id) === i && c!.algoritmi.length > 1 ? h("span", { class: "stella", "aria-label": "preferito" }, "★") : null),
-    ));
-    schede.hidden = c!.algoritmi.length < 2;
-    const pref = stato.preferito(c!.id) === scelto;
-    stella.classList.toggle("on", pref);
-    stella.setAttribute("aria-pressed", String(pref));
-    stella.textContent = pref ? "★ Il mio preferito" : "☆ Usa questo";
-    stella.hidden = c!.algoritmi.length < 2;
+    const tutti = algoritmiDi(c!);
+    const pref = stato.preferito(c!.id);
+    schede.replaceChildren(
+      ...tutti.map((_, i) =>
+        h("button", {
+          class: `scheda-alt${i === scelto ? " on" : ""}${i >= quanteDati ? " mia" : ""}`, role: "tab", "aria-selected": String(i === scelto),
+          onclick: () => { scelto = i; aggiorna(); },
+        }, nomeScheda(i), pref === i && tutti.length > 1 ? h("span", { class: "stella", "aria-label": "preferito" }, "★") : null),
+      ),
+      h("button", { class: "scheda-alt aggiungi", "aria-label": "Aggiungi una tua variante", onclick: apriEditor }, "＋ La tua"),
+    );
+    const èPref = pref === scelto;
+    stella.classList.toggle("on", èPref);
+    stella.setAttribute("aria-pressed", String(èPref));
+    stella.textContent = èPref ? "★ Il mio preferito" : "☆ Usa questo";
+    stella.hidden = tutti.length < 2;
+    elimina.hidden = scelto < quanteDati;
   }
   stella.addEventListener("click", () => {
     stato.impostaPreferito(c.id, scelto);
     disegnaVarianti();
   });
+  elimina.addEventListener("click", () => {
+    if (!confirm(`Eliminare «${nomeScheda(scelto)}»?`)) return;
+    stato.rimuoviVariante(c.id, scelto, quanteDati);
+    scelto = Math.min(stato.preferito(c.id), algoritmiDi(c).length - 1);
+    aggiorna();
+  });
+
   function aggiorna() {
-    const alg = c!.algoritmi[scelto]!;
+    editor = null;
+    const alg = algoritmiDi(c!)[scelto]!;
     void r.mostra(alg, colorazione);
     const n = contaMosse(alg);
     conta.textContent = `${n} ${n === 1 ? "mossa" : "mosse"}`;
     disegnaVarianti();
+    schedaAlg.replaceChildren(schede, r.testo, azioni);
+  }
+
+  /** Al posto dell'algoritmo compare l'editor; il cubo resta fermo sul caso da risolvere. */
+  function apriEditor() {
+    void r.prova(c!.algoritmi[0]!, "", colorazione);
+    editor = creaEditorVariante({
+      caso: c!,
+      esistenti: () => algoritmiDi(c!),
+      prova: (alg) => {
+        // Mentre scrivi il cubo è fuori schermo: lo riporto in vista prima di farlo girare.
+        r.palco.scrollIntoView({ behavior: "smooth", block: "center" });
+        void r.prova(c!.algoritmi[0]!, alg, colorazione);
+      },
+      salva: (alg) => {
+        stato.aggiungiVariante(c!.id, alg);
+        scelto = algoritmiDi(c!).length - 1;
+        aggiorna();
+      },
+      annulla: aggiorna,
+    });
+    schedaAlg.replaceChildren(h("h3", { class: "titolo-editor" }, "La tua variante"), r.testo, editor);
   }
 
   // --- a che punto sei ---
@@ -81,7 +125,7 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
     h("div", { class: "intestazione-caso" }, h("div", { class: "gruppo" }, c.gruppo), titoloEl),
     r.palco,
     r.comandi,
-    h("div", { class: "scheda scheda-alg" }, schede, r.testo, h("div", { class: "riga-alg-azioni" }, conta, stella)),
+    schedaAlg,
     segmenti,
     c.nota ? h("p", { class: "nota" }, c.nota) : "",
     h("nav", { class: "vicini", "aria-label": "Casi vicini" }, link(prima, "prima"), link(dopo, "dopo")),
@@ -94,7 +138,7 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
   let x0 = 0, y0 = 0, valido = false;
   const inizio = (e: TouchEvent) => {
     const t = e.touches[0]!;
-    valido = !(e.target as Element).closest(".palco, .schede-alt");
+    valido = !editor && !(e.target as Element).closest(".palco, .schede-alt");
     x0 = t.clientX; y0 = t.clientY;
   };
   const fine = (e: TouchEvent) => {

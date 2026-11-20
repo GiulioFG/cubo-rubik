@@ -48,3 +48,12 @@ python strumenti/fotografa-miniature.py      # serve playwright per Python
   sbaglierebbero strato. Le nostre sono in `src/cubo/colorazioni.ts`, per pezzo.
 - Su iPhone l'app installata ha uno spazio suo, diverso da Safari: l'avanzamento non passa da uno
   all'altro. C'è esporta/importa nella home.
+
+## Le tue varianti
+
+Nella pagina di un caso, «＋ La tua» apre un editor (campo di testo + tastierina di mosse). La
+sequenza viene eseguita sul cubo del caso mentre la scrivi (`src/cubo/verifica.ts`): si salva solo
+se sistema quello che il passo deve sistemare, e se funziona da un altro lato la U che manca la
+aggiunge l'app. Le varianti restano sul telefono (nel backup esportato) e possono essere scelte
+come preferite, quindi anche usate nel ripasso. `test/varianti.test.ts` controlla che tutti gli
+algoritmi dei dati passino la verifica e che quelli di un altro caso vengano rifiutati.
