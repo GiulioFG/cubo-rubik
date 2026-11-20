@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Generatore miniature (solo sviluppo)</title>
+    <style>
+      body { margin: 0; background: transparent; display: flex; gap: 20px; flex-wrap: wrap; }
+      .cubo { width: 120px; height: 120px; }
+      .cubo twisty-player { width: 100%; height: 100%; }
+      #icona {
+        display: grid;
+        place-items: center;
+        background: radial-gradient(circle at 50% 38%, #24345c 0%, #101a33 55%, #070b16 100%);
+      }
+      #icona twisty-player { width: 82%; height: 82%; }
+      #icona.maskable twisty-player { width: 62%; height: 62%; }
+    </style>
+  </head>
+  <body>
+    <!-- Un riquadro fisso per ogni player: spostare un TwistyPlayer gli fa nascere un secondo cubo -->
+    <div class="cubo" id="cubo-2D"></div>
+    <div class="cubo" id="cubo-3D"></div>
+    <div id="icona"></div>
+    <script type="module" src="./miniature.ts"></script>
+  </body>
+</html>

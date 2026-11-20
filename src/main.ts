@@ -1,0 +1,63 @@
+/**
+ * Ingresso dell'app: router a hash (funziona da qualunque sottocartella, anche su GitHub Pages,
+ * e non ha bisogno di un server che conosca le rotte), barra delle sezioni, service worker.
+ *
+ * Rotte:  #/  ·  #/m/<metodo>  ·  #/m/<metodo>/<step>  ·  #/m/<metodo>/<step>/<caso>
+ *         #/ripasso  ·  #/notazione
+ */
+import "./stile.css";
+import { registerSW } from "virtual:pwa-register";
+import { paginaCaso } from "./pagine/caso.ts";
+import { paginaHome } from "./pagine/home.ts";
+import { paginaMetodo } from "./pagine/metodo.ts";
+import { paginaNotazione } from "./pagine/notazione.ts";
+import { paginaRipasso } from "./pagine/ripasso.ts";
+import { paginaStep } from "./pagine/step.ts";
+import { chiediSpazioPersistente } from "./stato.ts";
+
+const vista = document.getElementById("vista")!;
+let chiudiPagina: (() => void) | void;
+let hashCorrente = "";
+/** Dove eri arrivato a scorrere in ogni pagina: tornando indietro ritrovi il punto. */
+const scorrimenti = new Map<string, number>();
+
+function tabDi(parti: string[]): string {
+  if (parti[0] === "ripasso") return "ripasso";
+  if (parti[0] === "notazione") return "notazione";
+  return "metodi";
+}
+
+function mostra(): void {
+  if (hashCorrente) scorrimenti.set(hashCorrente, scrollY);
+  chiudiPagina?.();
+  chiudiPagina = undefined;
+  vista.replaceChildren();
+
+  const hash = location.hash || "#/";
+  const parti = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parti[0] === "m" && parti[3]) chiudiPagina = paginaCaso(vista, parti[1]!, parti[2]!, parti[3]);
+  else if (parti[0] === "m" && parti[2]) chiudiPagina = paginaStep(vista, parti[1]!, parti[2]);
+  else if (parti[0] === "m" && parti[1]) chiudiPagina = paginaMetodo(vista, parti[1]);
+  else if (parti[0] === "ripasso") chiudiPagina = paginaRipasso(vista);
+  else if (parti[0] === "notazione") chiudiPagina = paginaNotazione(vista);
+  else paginaHome(vista);
+
+  const tab = tabDi(parti);
+  document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
+    const on = a.dataset.tab === tab;
+    a.classList.toggle("on", on);
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+
+  hashCorrente = hash;
+  scrollTo(0, scorrimenti.get(hash) ?? 0);
+}
+
+addEventListener("hashchange", mostra);
+mostra();
+chiediSpazioPersistente();
+
+// Aggiornamento silenzioso: la nuova versione si prende alla prossima apertura, e offline
+// l'app gira dalla cache. In sviluppo il plugin non registra niente.
+registerSW({ immediate: true });

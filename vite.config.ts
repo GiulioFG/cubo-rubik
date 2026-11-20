@@ -1,5 +1,45 @@
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
+/**
+ * base "./": l'app funziona da qualunque cartella (GitHub Pages la mette in /<nome-repo>/).
+ * Il service worker mette in cache TUTTO, compresi i pezzi di cubing.js caricati a richiesta
+ * (il 3D è un modulo a parte): così in modalità aereo l'app apre e anima lo stesso.
+ */
 export default defineConfig({
   base: "./",
+  build: {
+    target: "es2022",
+    // il motore 3D di cubing.js è un pezzo unico da ~500 kB: è previsto, non è un errore
+    chunkSizeWarningLimit: 700,
+  },
+  plugins: [
+    VitePWA({
+      registerType: "autoUpdate",
+      injectRegister: false,
+      manifest: {
+        name: "Cubo · algoritmi",
+        short_name: "Cubo",
+        description: "Gli algoritmi per risolvere il cubo di Rubik, divisi per metodo e per passo, con il cubo 3D animato.",
+        lang: "it",
+        start_url: "./",
+        scope: "./",
+        display: "standalone",
+        orientation: "portrait",
+        background_color: "#000000",
+        theme_color: "#000000",
+        icons: [
+          { src: "icone/icona-192.png", sizes: "192x192", type: "image/png" },
+          { src: "icone/icona-512.png", sizes: "512x512", type: "image/png" },
+          { src: "icone/icona-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,png,svg,webmanifest}"],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        navigateFallback: "index.html",
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
 });
