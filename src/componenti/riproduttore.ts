@@ -16,6 +16,7 @@ import { COLORAZIONI, type Colorazione } from "../cubo/colorazioni.ts";
 import { ORIENTAMENTO, puzzle, setupPerPlayer } from "../cubo/modello.ts";
 import { scomponi, type Scomposto } from "../cubo/mosse.ts";
 import { stato } from "../stato.ts";
+import { t } from "../i18n.ts";
 import { h, icona } from "./ui.ts";
 
 setTwistyDebug({ shareAllNewRenderers: "never" });
@@ -69,18 +70,18 @@ export interface Riproduttore {
 
 export function creaRiproduttore(opzioni: { suggerimento?: boolean } = {}): Riproduttore {
   const p = nuovoPlayer();
-  const palco = h("div", { class: "palco" }, p, opzioni.suggerimento ? h("div", { class: "suggerimento" }, "Trascina per girare il cubo") : null);
+  const palco = h("div", { class: "palco" }, p, opzioni.suggerimento ? h("div", { class: "suggerimento" }, t("trascina")) : null);
 
   // --- comandi ---
-  const tastoPlay = h("button", { class: "tasto principale", "aria-label": "Avvia" }, icona("play"));
-  const tastoVel = h("button", { class: "tasto testo", "aria-label": "Velocità" }, `${stato.velocita}×`);
-  const tastoRipeti = h("button", { class: `tasto${stato.ripeti ? " acceso" : ""}`, "aria-label": "Ripeti all'infinito", "aria-pressed": String(stato.ripeti) }, icona("ripeti"));
+  const tastoPlay = h("button", { class: "tasto principale", "aria-label": t("avvia") }, icona("play"));
+  const tastoVel = h("button", { class: "tasto testo", "aria-label": t("velocita") }, `${stato.velocita}×`);
+  const tastoRipeti = h("button", { class: `tasto${stato.ripeti ? " acceso" : ""}`, "aria-label": t("ripeti"), "aria-pressed": String(stato.ripeti) }, icona("ripeti"));
   const ctrl = () => p.controller.animationController;
   const comandi = h("div", { class: "comandi" },
-    h("button", { class: "tasto", "aria-label": "Dall'inizio", onclick: () => p.jumpToStart() }, icona("inizio")),
-    h("button", { class: "tasto", "aria-label": "Una mossa indietro", onclick: () => ctrl().play({ direction: -1 as never, untilBoundary: "move" as never }) }, icona("indietro1")),
+    h("button", { class: "tasto", "aria-label": t("inizio"), onclick: () => p.jumpToStart() }, icona("inizio")),
+    h("button", { class: "tasto", "aria-label": t("indietroUna"), onclick: () => ctrl().play({ direction: -1 as never, untilBoundary: "move" as never }) }, icona("indietro1")),
     tastoPlay,
-    h("button", { class: "tasto", "aria-label": "Una mossa avanti", onclick: () => ctrl().play({ direction: 1 as never, untilBoundary: "move" as never }) }, icona("avanti1")),
+    h("button", { class: "tasto", "aria-label": t("avantiUna"), onclick: () => ctrl().play({ direction: 1 as never, untilBoundary: "move" as never }) }, icona("avanti1")),
     tastoVel,
     tastoRipeti,
   );
@@ -107,7 +108,7 @@ export function creaRiproduttore(opzioni: { suggerimento?: boolean } = {}): Ripr
   }
 
   // --- testo dell'algoritmo, con la mossa in corso illuminata ---
-  const testo = h("div", { class: "algoritmo", role: "group", "aria-label": "Algoritmo" });
+  const testo = h("div", { class: "algoritmo", role: "group", "aria-label": t("algoritmoAria") });
   let scomposto: Scomposto = { pezzi: [], pezzoDiFoglia: [] };
   let elementi: HTMLElement[] = [];
   let inCorso = false;
@@ -117,7 +118,7 @@ export function creaRiproduttore(opzioni: { suggerimento?: boolean } = {}): Ripr
     elementi = scomposto.pezzi.map((pz, i) => {
       if (pz.tipo !== "mossa") return h("span", { class: "gruppo-segno" }, pz.testo);
       const prima = scomposto.pezzoDiFoglia.indexOf(i);
-      return h("button", { class: "mossa", "aria-label": `Vai alla mossa ${pz.testo}`, onclick: () => vaiAllaMossa(prima) }, pz.testo);
+      return h("button", { class: "mossa", "aria-label": t("vaiAllaMossa", pz.testo), onclick: () => vaiAllaMossa(prima) }, pz.testo);
     });
     testo.append(...elementi);
   }
@@ -154,7 +155,7 @@ export function creaRiproduttore(opzioni: { suggerimento?: boolean } = {}): Ripr
   const suPlay = (info: { playing: boolean }) => {
     inCorso = info.playing;
     tastoPlay.replaceChildren(icona(info.playing ? "pausa" : "play"));
-    tastoPlay.setAttribute("aria-label", info.playing ? "Pausa" : "Avvia");
+    tastoPlay.setAttribute("aria-label", info.playing ? t("pausa") : t("avvia"));
   };
   p.experimentalModel.detailedTimelineInfo.addFreshListener(suTempo as never);
   p.experimentalModel.playingInfo.addFreshListener(suPlay as never);

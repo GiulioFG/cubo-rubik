@@ -13,6 +13,7 @@ import { paginaMetodo } from "./pagine/metodo.ts";
 import { paginaNotazione } from "./pagine/notazione.ts";
 import { paginaRipasso } from "./pagine/ripasso.ts";
 import { paginaStep } from "./pagine/step.ts";
+import { lingua, t } from "./i18n.ts";
 import { chiediSpazioPersistente } from "./stato.ts";
 
 const vista = document.getElementById("vista")!;
@@ -54,7 +55,30 @@ function mostra(): void {
   scrollTo(0, scorrimenti.get(hash) ?? 0);
 }
 
+/**
+ * Le parti fuori dalle pagine (barra in basso, titolo, lang) vivono in index.html: qui prendono
+ * la lingua scelta. `lang` conta: dice a VoiceOver con che voce leggere.
+ */
+function applicaLingua(): void {
+  document.documentElement.lang = lingua();
+  document.title = t("titoloDocumento");
+  document.querySelector(".tabbar")?.setAttribute("aria-label", t("tabAria"));
+  const etichette: Record<string, string> = { metodi: t("tabMetodi"), ripasso: t("tabRipasso"), notazione: t("tabNotazione") };
+  document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
+    a.querySelector("span")!.textContent = etichette[a.dataset.tab!]!;
+  });
+}
+
 addEventListener("hashchange", mostra);
+// Le bandierine della home: si ridisegna la pagina corrente nella lingua nuova, restando dov'eri.
+addEventListener("lingua", () => {
+  applicaLingua();
+  hashCorrente = "";
+  const y = scrollY;
+  mostra();
+  scrollTo(0, y);
+});
+applicaLingua();
 mostra();
 chiediSpazioPersistente();
 

@@ -5,9 +5,10 @@ import { contaMosse } from "../cubo/mosse.ts";
 import { CASI } from "../dati/indice-casi.ts";
 import { METODI } from "../dati/metodi.ts";
 import { algoritmiDi, stato, type Livello } from "../stato.ts";
-import { etichettaCaso } from "./step.ts";
+import { nomeGruppo, notaCaso, titoloCaso, titoloStep, etichettaCaso } from "../dati/testi.ts";
+import { t } from "../i18n.ts";
 
-const LIVELLI: [Livello, string][] = [[0, "Da imparare"], [1, "Sto imparando"], [2, "Imparato"]];
+const LIVELLI: [Livello, () => string][] = [[0, () => t("daImparare")], [1, () => t("stoImparando")], [2, () => t("imparato")]];
 
 /** Un caso: il cubo che esegue l'algoritmo, le varianti, a che punto sei, i casi vicini. */
 export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string, idCaso: string): (() => void) | void {
@@ -17,8 +18,7 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
   if (!m || !s || !c || !s.casi.includes(idCaso)) return void (location.hash = "#/");
 
   const colorazione = s.colorazione ?? c.colorazione;
-  const etichetta = etichettaCaso(c);
-  const titolo = c.insieme === "oll" ? `OLL ${c.numero} · ${c.nome.replace(/ \d+$/, "")}` : c.insieme === "f2l" ? `F2L ${c.numero}` : c.nome;
+  const titolo = titoloCaso(c);
   const r = creaRiproduttore({ suggerimento: true });
   const quanteDati = c.algoritmi.length;
   let scelto = Math.min(stato.preferito(c.id), algoritmiDi(c).length - 1);
@@ -28,11 +28,11 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
   const schede = h("div", { class: "schede-alt", role: "tablist" });
   const conta = h("span", { class: "conta-mosse" });
   const stella = h("button", { class: "preferito", "aria-pressed": "false" });
-  const elimina = h("button", { class: "elimina" }, "Elimina");
+  const elimina = h("button", { class: "elimina" }, t("elimina"));
   const azioni = h("div", { class: "riga-alg-azioni" }, conta, h("div", { class: "azioni-destra" }, elimina, stella));
   let editor: HTMLElement | null = null;
 
-  const nomeScheda = (i: number) => (i === 0 ? "Principale" : i < quanteDati ? `Variante ${i}` : `Mia ${i - quanteDati + 1}`);
+  const nomeScheda = (i: number) => (i === 0 ? t("principale") : i < quanteDati ? t("variante", i) : t("mia", i - quanteDati + 1));
 
   function disegnaVarianti() {
     const tutti = algoritmiDi(c!);
@@ -42,14 +42,14 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
         h("button", {
           class: `scheda-alt${i === scelto ? " on" : ""}${i >= quanteDati ? " mia" : ""}`, role: "tab", "aria-selected": String(i === scelto),
           onclick: () => { scelto = i; aggiorna(); },
-        }, nomeScheda(i), pref === i && tutti.length > 1 ? h("span", { class: "stella", "aria-label": "preferito" }, "★") : null),
+        }, nomeScheda(i), pref === i && tutti.length > 1 ? h("span", { class: "stella", "aria-label": t("preferitoAria") }, "★") : null),
       ),
-      h("button", { class: "scheda-alt aggiungi", "aria-label": "Aggiungi una tua variante", onclick: apriEditor }, "＋ La tua"),
+      h("button", { class: "scheda-alt aggiungi", "aria-label": t("aggiungiTuaAria"), onclick: apriEditor }, t("aggiungiTua")),
     );
     const èPref = pref === scelto;
     stella.classList.toggle("on", èPref);
     stella.setAttribute("aria-pressed", String(èPref));
-    stella.textContent = èPref ? "★ Il mio preferito" : "☆ Usa questo";
+    stella.textContent = èPref ? t("ilMioPreferito") : t("usaQuesto");
     stella.hidden = tutti.length < 2;
     elimina.hidden = scelto < quanteDati;
   }
@@ -58,7 +58,7 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
     disegnaVarianti();
   });
   elimina.addEventListener("click", () => {
-    if (!confirm(`Eliminare «${nomeScheda(scelto)}»?`)) return;
+    if (!confirm(t("confermaElimina", nomeScheda(scelto)))) return;
     stato.rimuoviVariante(c.id, scelto, quanteDati);
     scelto = Math.min(stato.preferito(c.id), algoritmiDi(c).length - 1);
     aggiorna();
@@ -69,7 +69,7 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
     const alg = algoritmiDi(c!)[scelto]!;
     void r.mostra(alg, colorazione);
     const n = contaMosse(alg);
-    conta.textContent = `${n} ${n === 1 ? "mossa" : "mosse"}`;
+    conta.textContent = t("mosse", n);
     disegnaVarianti();
     schedaAlg.replaceChildren(schede, r.testo, azioni);
   }
@@ -92,18 +92,18 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
       },
       annulla: aggiorna,
     });
-    schedaAlg.replaceChildren(h("h3", { class: "titolo-editor" }, "La tua variante"), r.testo, editor);
+    schedaAlg.replaceChildren(h("h3", { class: "titolo-editor" }, t("laTuaVariante")), r.testo, editor);
   }
 
   // --- a che punto sei ---
-  const segmenti = h("div", { class: "segmenti", role: "radiogroup", "aria-label": "A che punto sei" });
+  const segmenti = h("div", { class: "segmenti", role: "radiogroup", "aria-label": t("livelloAria") });
   function disegnaLivello() {
     const attuale = stato.livello(c!.id);
     segmenti.replaceChildren(...LIVELLI.map(([l, testo]) =>
       h("button", {
         class: l === attuale ? "on" : undefined, "data-l": String(l), role: "radio", "aria-checked": String(l === attuale),
         onclick: () => { stato.impostaLivello(c!.id, l); disegnaLivello(); },
-      }, testo),
+      }, testo()),
     ));
   }
 
@@ -115,20 +115,21 @@ export function paginaCaso(vista: HTMLElement, idMetodo: string, idStep: string,
     return h("a", {
       class: verso, href: id ? `#/m/${m.id}/${s.id}/${id}` : "#", "aria-disabled": id ? undefined : "true",
       onclick: (e: Event) => { e.preventDefault(); if (id) location.replace(`#/m/${m.id}/${s.id}/${id}`); },
-    }, h("small", {}, verso === "prima" ? "‹ Precedente" : "Successivo ›"), v ? etichettaCaso(v).nome : "");
+    }, h("small", {}, verso === "prima" ? t("precedente") : t("successivo")), v ? etichettaCaso(v).nome : "");
   };
 
-  const barraEl = barra(titolo, { testo: s.titolo, href: `#/m/${m.id}/${s.id}` });
-  const titoloEl = h("h2", {}, etichetta.nome === c.nome ? c.nome : `${etichetta.nome}${etichetta.sotto && etichetta.sotto !== "perm" ? ` · ${etichetta.sotto}` : ""}`);
+  const barraEl = barra(titolo, { testo: titoloStep(m, s), href: `#/m/${m.id}/${s.id}` });
+  const titoloEl = h("h2", {}, titolo);
+  const nota = notaCaso(c);
   vista.append(
     barraEl,
-    h("div", { class: "intestazione-caso" }, h("div", { class: "gruppo" }, c.gruppo), titoloEl),
+    h("div", { class: "intestazione-caso" }, h("div", { class: "gruppo" }, nomeGruppo(c.gruppo)), titoloEl),
     r.palco,
     r.comandi,
     schedaAlg,
     segmenti,
-    c.nota ? h("p", { class: "nota" }, c.nota) : "",
-    h("nav", { class: "vicini", "aria-label": "Casi vicini" }, link(prima, "prima"), link(dopo, "dopo")),
+    nota ? h("p", { class: "nota" }, nota) : "",
+    h("nav", { class: "vicini", "aria-label": t("vicinoAria") }, link(prima, "prima"), link(dopo, "dopo")),
   );
   const smettiDiOsservare = osservaTitolo(barraEl, titoloEl);
   aggiorna();

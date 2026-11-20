@@ -3,14 +3,15 @@ import { h } from "../componenti/ui.ts";
 import { TUTTI_I_CASI } from "../dati/indice-casi.ts";
 import type { Caso, Insieme } from "../dati/tipi.ts";
 import { algoritmoPreferito, stato } from "../stato.ts";
-import { etichettaCaso } from "./step.ts";
+import { etichettaCaso, nomeCaso, nomeGruppo } from "../dati/testi.ts";
+import { t } from "../i18n.ts";
 
-const AMBITI: { id: string; nome: string; insiemi: Insieme[] }[] = [
-  { id: "tutti", nome: "Tutti", insiemi: ["principiante", "eoll", "f2l", "oll", "pll"] },
-  { id: "strati", nome: "Strati", insiemi: ["principiante"] },
-  { id: "f2l", nome: "F2L", insiemi: ["f2l"] },
-  { id: "oll", nome: "OLL", insiemi: ["oll", "eoll"] },
-  { id: "pll", nome: "PLL", insiemi: ["pll"] },
+const AMBITI: { id: string; nome: () => string; insiemi: Insieme[] }[] = [
+  { id: "tutti", nome: () => t("ambitoTutti"), insiemi: ["principiante", "eoll", "f2l", "oll", "pll"] },
+  { id: "strati", nome: () => t("ambitoStrati"), insiemi: ["principiante"] },
+  { id: "f2l", nome: () => "F2L", insiemi: ["f2l"] },
+  { id: "oll", nome: () => "OLL", insiemi: ["oll", "eoll"] },
+  { id: "pll", nome: () => "PLL", insiemi: ["pll"] },
 ];
 
 // Restano fra un'apertura e l'altra della pagina (non fra un avvio e l'altro dell'app: non serve).
@@ -39,15 +40,15 @@ export function paginaRipasso(vista: HTMLElement): () => void {
   const r = creaRiproduttore();
   // Struttura fissa: la scheda con il cubo resta sempre nello stesso punto del DOM e cambia solo
   // il contenuto. Staccare e riattaccare il player gli farebbe nascere un secondo cubo.
-  const filtri = h("div", { class: "chips", role: "group", "aria-label": "Cosa ripassare" });
+  const filtri = h("div", { class: "chips", role: "group", "aria-label": t("ripassoFiltriAria") });
   const conta = h("div", { class: "ripasso-conta", style: "margin-top:16px" });
   const vuoto = h("div", { class: "vuoto" });
   const dentro = h("div", { class: "dentro" });
   const scheda = h("div", { class: "scheda ripasso-scheda" }, r.palco, dentro);
   vista.append(
     h("div", { class: "pagina-alta" },
-      h("h1", { class: "titolo-grande" }, "Ripasso"),
-      h("p", { class: "sottotitolo" }, "Guarda il caso, ricorda l'algoritmo, poi controlla."),
+      h("h1", { class: "titolo-grande" }, t("ripasso")),
+      h("p", { class: "sottotitolo" }, t("ripassoSottotitolo")),
     ),
     filtri,
     conta,
@@ -63,8 +64,8 @@ export function paginaRipasso(vista: HTMLElement): () => void {
   function disegna() {
     const casi = pool();
     filtri.replaceChildren(
-      ...AMBITI.map((a) => h("button", { class: `chip${a.id === ambito ? " on" : ""}`, "aria-pressed": String(a.id === ambito), onclick: () => { ambito = a.id; disegna(); } }, a.nome)),
-      h("button", { class: `chip${ancheImparati ? " on" : ""}`, "aria-pressed": String(ancheImparati), onclick: () => { ancheImparati = !ancheImparati; disegna(); } }, "+ imparati"),
+      ...AMBITI.map((a) => h("button", { class: `chip${a.id === ambito ? " on" : ""}`, "aria-pressed": String(a.id === ambito), onclick: () => { ambito = a.id; disegna(); } }, a.nome())),
+      h("button", { class: `chip${ancheImparati ? " on" : ""}`, "aria-pressed": String(ancheImparati), onclick: () => { ancheImparati = !ancheImparati; disegna(); } }, t("piuImparati")),
     );
 
     const c = prossimo(casi);
@@ -72,8 +73,8 @@ export function paginaRipasso(vista: HTMLElement): () => void {
     vuoto.hidden = !!c;
     if (!c) {
       vuoto.replaceChildren(
-        h("strong", {}, "Niente da ripassare qui"),
-        ancheImparati ? "Non hai casi in studio o imparati in questa sezione." : "Apri un caso e segnalo come «Sto imparando»: comparirà qui.",
+        h("strong", {}, t("nienteDaRipassare")),
+        ancheImparati ? t("nienteImparati") : t("nienteStudio"),
       );
       return;
     }
@@ -84,17 +85,17 @@ export function paginaRipasso(vista: HTMLElement): () => void {
 
     const rivela = h("button", { class: "pulsante largo", onclick: () => {
       dentro.replaceChildren(
-        h("div", { class: "intestazione-caso", style: "padding:0 0 8px" }, h("div", { class: "gruppo" }, c.gruppo), h("h2", {}, e.nome === c.nome ? c.nome : `${e.nome} · ${c.nome}`)),
+        h("div", { class: "intestazione-caso", style: "padding:0 0 8px" }, h("div", { class: "gruppo" }, nomeGruppo(c.gruppo)), h("h2", {}, e.nome === nomeCaso(c) ? e.nome : `${e.nome} · ${nomeCaso(c)}`)),
         r.comandi,
         r.testo,
         h("div", { class: "risposte" },
-          h("button", { class: "pulsante ambra", onclick: () => rispondi(false) }, "Non lo sapevo"),
-          h("button", { class: "pulsante verde", onclick: () => rispondi(true) }, "Lo sapevo"),
+          h("button", { class: "pulsante ambra", onclick: () => rispondi(false) }, t("nonLoSapevo")),
+          h("button", { class: "pulsante verde", onclick: () => rispondi(true) }, t("loSapevo")),
         ),
       );
       r.play();
-    } }, "Mostra l'algoritmo");
-    dentro.append(h("p", { class: "nota", style: "margin:4px 0 14px;text-align:center" }, "Che caso è? Prova a eseguirlo a mente."), rivela);
+    } }, t("mostraAlgoritmo"));
+    dentro.append(h("p", { class: "nota", style: "margin:4px 0 14px;text-align:center" }, t("cheCaso")), rivela);
 
     function rispondi(sapevo: boolean) {
       sessione.fatti++;
@@ -104,8 +105,8 @@ export function paginaRipasso(vista: HTMLElement): () => void {
     }
 
     conta.replaceChildren(
-      h("span", {}, `${casi.length} ${casi.length === 1 ? "caso" : "casi"} in giro`),
-      h("span", {}, sessione.fatti ? `Oggi: ${sessione.giusti}/${sessione.fatti} giusti` : ""),
+      h("span", {}, t("inGiro", casi.length)),
+      h("span", {}, sessione.fatti ? t("oggi", sessione.giusti, sessione.fatti) : ""),
     );
     void r.mostra(alg, c.colorazione);
   }

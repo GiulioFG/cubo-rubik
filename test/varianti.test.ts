@@ -17,7 +17,7 @@ describe("verifica delle varianti scritte a mano", () => {
     for (const c of TUTTI_I_CASI) {
       for (const alg of c.algoritmi) {
         const e = verificaVariante(kp, c, alg);
-        if (e.stato !== "ok") rifiutati.push(`${c.id} «${alg}»: ${e.stato === "vuoto" ? "vuoto" : e.messaggio}`);
+        if (e.stato !== "ok") rifiutati.push(`${c.id} «${alg}»: ${JSON.stringify(e)}`);
       }
     }
     expect(rifiutati).toEqual([]);
@@ -40,7 +40,8 @@ describe("verifica delle varianti scritte a mano", () => {
   it("l'apostrofo curvo dell'iPhone e le virgole si leggono", () => {
     expect(pulisciTesto("R U R’ U R U2 R’")).toBe("R U R' U R U2 R'");
     expect(pulisciTesto(" R,U ,  R' ")).toBe("R U R'");
-    expect(verificaVariante(kp, C("oll-27"), "R U R’ U R U2 R’", ["R U R' U R U2 R'"]).stato).toBe("no");
+    const curvo = verificaVariante(kp, C("oll-27"), "R U R’ U R U2 R’", ["R U R' U R U2 R'"]);
+    expect(curvo.stato === "no" && curvo.tipo).toBe("doppione");
   });
 
   it("una PLL presa da un altro lato: aggiunge da sola le U e risolve esattamente il caso mostrato", () => {
@@ -56,20 +57,21 @@ describe("verifica delle varianti scritte a mano", () => {
     // Sune eseguito dopo aver girato lo strato: serve una U prima.
     const e = verificaVariante(kp, C("oll-27"), "U' R U R' U R U2 R'");
     expect(e.stato).toBe("ok");
-    if (e.stato === "ok") expect(e.aggiunta).toMatch(/prima/);
+    if (e.stato === "ok") expect([e.prima, e.dopo]).toEqual(["U", ""]);
   });
 
   it("rifiuta con il motivo: sequenza che non risolve, mossa sconosciuta, doppione", () => {
     const no = verificaVariante(kp, C("oll-27"), "R U R'");
     expect(no.stato).toBe("no");
-    if (no.stato === "no") expect(no.messaggio).toMatch(/primi due strati|giallo/);
+    if (no.stato === "no" && no.tipo === "nonRisolve") expect(no.mancano.length).toBeGreaterThan(0);
+    else throw new Error("doveva essere «non risolve»");
 
     const errore = verificaVariante(kp, C("oll-27"), "R U Q");
     expect(errore.stato).toBe("errore");
-    if (errore.stato === "errore") expect(errore.messaggio).toMatch(/Q/);
+    if (errore.stato === "errore") expect(errore.mossa).toBe("Q");
 
     const doppio = verificaVariante(kp, C("pll-t"), C("pll-t").algoritmi[0]!, C("pll-t").algoritmi);
-    expect(doppio.stato).toBe("no");
+    expect(doppio.stato === "no" && doppio.tipo).toBe("doppione");
     expect(verificaVariante(kp, C("oll-27"), "   ").stato).toBe("vuoto");
   });
 

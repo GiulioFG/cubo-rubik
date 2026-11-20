@@ -57,3 +57,10 @@ se sistema quello che il passo deve sistemare, e se funziona da un altro lato la
 aggiunge l'app. Le varianti restano sul telefono (nel backup esportato) e possono essere scelte
 come preferite, quindi anche usate nel ripasso. `test/varianti.test.ts` controlla che tutti gli
 algoritmi dei dati passino la verifica e che quelli di un altro caso vengano rifiutati.
+
+## Lingue
+
+Italiano e inglese, con le bandierine nella home; la prima volta vale la lingua del telefono.
+- Interfaccia: `src/i18n.ts`. `en` ha il tipo di `it`, quindi una voce mancante non compila.
+- Contenuti (metodi, passi, gruppi, nomi e note dei casi): `src/dati/testi.ts`, separati dai dati
+  degli algoritmi. `test/traduzioni.test.ts` pretende la traduzione di ogni caso, gruppo e passo.

@@ -1,5 +1,7 @@
 /** Piccoli attrezzi per costruire il DOM senza framework, e le icone (SVG in linea, niente file). */
 
+import { t } from "../i18n.ts";
+
 type Figlio = Node | string | null | undefined | false;
 type Attributi = Record<string, string | number | boolean | undefined | ((e: Event) => void)>;
 
@@ -61,7 +63,7 @@ export function osservaTitolo(barraEl: HTMLElement, titoloGrande: HTMLElement): 
 /** Barra di avanzamento: verde gli imparati, ambra quelli in studio. */
 export function barraProgresso(imparati: number, studio: number, totale: number): HTMLElement {
   const pct = (n: number) => (totale ? `${(100 * n) / totale}%` : "0");
-  return h("div", { class: "barra-prog", role: "img", "aria-label": `${imparati} imparati e ${studio} in studio su ${totale}` },
+  return h("div", { class: "barra-prog", role: "img", "aria-label": t("progressoAria", imparati, studio, totale) },
     h("i", { class: "imp", style: `width:${pct(imparati)}` }),
     h("i", { class: "stu", style: `width:${pct(studio)}` }),
   );

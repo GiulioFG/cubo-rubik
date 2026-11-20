@@ -521,3 +521,19 @@ img { display: block; }
 .azioni-editor .pulsante { min-height: 46px; padding: 0 10px; font-size: 16px; }
 .azioni-editor .annulla { min-height: 46px; padding: 0 8px; color: var(--testo-2); font-size: 16px; }
 .pulsante:disabled { opacity: 0.4; pointer-events: none; }
+
+/* ---------- lingua (bandierine nella home) ---------- */
+.testata-home { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.lingue { display: flex; gap: 4px; padding: 3px; margin-top: 8px; border-radius: 22px; background: var(--superficie); box-shadow: var(--ombra); flex: none; }
+.lingue button {
+  width: 48px;
+  height: 38px;
+  border-radius: 19px;
+  display: grid;
+  place-items: center;
+  opacity: 0.5;
+  filter: saturate(0.6);
+  transition: opacity 0.15s, background 0.15s, filter 0.15s;
+}
+.lingue button.on { opacity: 1; filter: none; background: var(--accento-velo); }
+.lingue svg { width: 28px; height: 19px; border-radius: 4px; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25); }

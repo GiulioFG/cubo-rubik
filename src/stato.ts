@@ -32,6 +32,17 @@ interface Dati {
   casi: Record<string, DatiCaso>;
   velocita: number;
   ripeti: boolean;
+  /** scelta con le bandierine; finché non la scegli, vale la lingua del telefono */
+  lingua?: "it" | "en";
+}
+
+/** Italiano se il telefono è in italiano, altrimenti inglese. */
+function linguaDelTelefono(): "it" | "en" {
+  try {
+    return (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en";
+  } catch {
+    return "it";
+  }
 }
 
 const CHIAVE = "cubo-algoritmi:v1";
@@ -133,6 +144,13 @@ export const stato = {
   },
   set velocita(v: number) {
     dati.velocita = v;
+    salva();
+  },
+  get lingua(): "it" | "en" {
+    return dati.lingua ?? linguaDelTelefono();
+  },
+  set lingua(l: "it" | "en") {
+    dati.lingua = l;
     salva();
   },
   get ripeti(): boolean {

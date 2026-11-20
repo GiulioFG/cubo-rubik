@@ -1,5 +1,7 @@
 import { barraProgresso, h, icona } from "../componenti/ui.ts";
 import { METODI } from "../dati/metodi.ts";
+import { nomeMetodo, sottotitoloMetodo } from "../dati/testi.ts";
+import { LINGUE, lingua, t, type Lingua } from "../i18n.ts";
 import { stato } from "../stato.ts";
 
 /** Tutti i casi di un metodo, senza doppioni (la croce compare in più step). */
@@ -15,11 +17,44 @@ function serveInvitoInstallazione(): boolean {
   return ios && !installata;
 }
 
+/**
+ * Le bandierine in alto a destra. Cambiare lingua ridisegna la pagina corrente: lo fa main.ts,
+ * che ascolta l'evento «lingua» (così anche la barra in basso cambia insieme).
+ */
+function sceltaLingua(): HTMLElement {
+  return h("div", { class: "lingue", role: "radiogroup", "aria-label": t("linguaAria") },
+    ...LINGUE.map((l) => h("button", {
+      class: l.id === lingua() ? "on" : undefined,
+      role: "radio",
+      "aria-checked": String(l.id === lingua()),
+      "aria-label": l.nome,
+      lang: l.id,
+      onclick: () => cambiaLingua(l.id),
+    }, svg(l.bandiera))),
+  );
+}
+
+/** Da stringa SVG fissa (LINGUE) a elemento. */
+function svg(markup: string): Element {
+  const t = document.createElement("template");
+  t.innerHTML = markup;
+  return t.content.firstElementChild!;
+}
+
+function cambiaLingua(l: Lingua): void {
+  if (l === lingua()) return;
+  stato.lingua = l;
+  dispatchEvent(new Event("lingua"));
+}
+
 export function paginaHome(vista: HTMLElement): void {
   vista.append(
-    h("div", { class: "pagina-alta" },
-      h("h1", { class: "titolo-grande" }, "Cubo"),
-      h("p", { class: "sottotitolo" }, "Gli algoritmi per risolvere il cubo, passo per passo."),
+    h("div", { class: "pagina-alta testata-home" },
+      h("div", {},
+        h("h1", { class: "titolo-grande" }, t("app")),
+        h("p", { class: "sottotitolo" }, t("sottotitoloApp")),
+      ),
+      sceltaLingua(),
     ),
   );
 
@@ -28,7 +63,7 @@ export function paginaHome(vista: HTMLElement): void {
     const c = stato.conta(casiDelMetodo(m.id));
     elenco.append(
       h("a", { class: "scheda voce-metodo", href: `#/m/${m.id}` },
-        h("div", {}, h("h2", {}, m.nome), h("p", {}, m.sottotitolo)),
+        h("div", {}, h("h2", {}, nomeMetodo(m)), h("p", {}, sottotitoloMetodo(m))),
         h("span", { class: "conteggio" }, `${c.imparati}/${c.totale}`, " ", icona("chevron")),
         barraProgresso(c.imparati, c.studio, c.totale),
       ),
@@ -37,30 +72,26 @@ export function paginaHome(vista: HTMLElement): void {
   vista.append(elenco);
 
   if (serveInvitoInstallazione()) {
-    vista.append(
-      h("div", { class: "scheda avviso-installa" },
-        h("b", {}, "Mettila sulla schermata Home. "),
-        "Tocca Condividi in Safari e poi «Aggiungi alla schermata Home»: si apre a schermo intero e funziona anche senza rete.",
-      ),
-    );
+    vista.append(h("div", { class: "scheda avviso-installa" }, h("b", {}, t("installaTitolo")), t("installaTesto")));
   }
 
-  vista.append(h("h2", { class: "etichetta-sezione" }, "Il tuo avanzamento"), sezioneBackup(vista));
+  vista.append(h("h2", { class: "etichetta-sezione" }, t("avanzamento")), sezioneBackup());
 }
 
 /** Esporta/importa: l'avanzamento vive solo su questo telefono, il file è la copia di sicurezza. */
-function sezioneBackup(vista: HTMLElement): HTMLElement {
-  const messaggio = h("p", { class: "piccolo", role: "status" }, "Resta su questo telefono. Esportalo ogni tanto per non perderlo.");
+function sezioneBackup(): HTMLElement {
+  const messaggio = h("p", { class: "piccolo", role: "status" }, t("backupInfo"));
   const scelta = h("input", { type: "file", accept: ".json,application/json", hidden: true });
   scelta.addEventListener("change", async () => {
     const f = scelta.files?.[0];
     if (!f) return;
     const ok = stato.importa(await f.text());
-    messaggio.textContent = ok ? "Avanzamento ripristinato." : "Questo file non è un backup di Cubo.";
     if (ok) {
-      vista.replaceChildren();
-      paginaHome(vista);
+      // Il backup porta con sé anche la lingua: si ridisegna tutto, barra compresa.
+      dispatchEvent(new Event("lingua"));
+      return;
     }
+    messaggio.textContent = t("backupNonValido");
   });
 
   async function esporta() {
@@ -69,7 +100,7 @@ function sezioneBackup(vista: HTMLElement): HTMLElement {
     // Su iPhone la condivisione apre «Salva su File»: è il modo più affidabile di tenerne una copia.
     if (navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: "Avanzamento Cubo" });
+        await navigator.share({ files: [file], title: t("titoloCondivisione") });
         return;
       } catch (e) {
         if ((e as DOMException).name === "AbortError") return;
@@ -82,8 +113,8 @@ function sezioneBackup(vista: HTMLElement): HTMLElement {
 
   return h("div", {},
     h("div", { class: "azioni-dati" },
-      h("button", { class: "pulsante secondario", onclick: esporta }, "Esporta"),
-      h("button", { class: "pulsante secondario", onclick: () => scelta.click() }, "Importa"),
+      h("button", { class: "pulsante secondario", onclick: esporta }, t("esporta")),
+      h("button", { class: "pulsante secondario", onclick: () => scelta.click() }, t("importa")),
     ),
     scelta,
     messaggio,
