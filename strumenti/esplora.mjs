@@ -1,0 +1,11 @@
+import { cube3x3x3 } from "cubing/puzzles";
+import { Alg } from "cubing/alg";
+const kp = await cube3x3x3.kpuzzle();
+const s = kp.defaultPattern();
+console.log(Object.keys(s.patternData), JSON.stringify(s.patternData));
+const z = s.applyAlg("z2");
+console.log("z2", JSON.stringify(z.patternData));
+console.log("inv", new Alg("R U R' U R U2 R'").invert().toString());
+const r = s.applyAlg("(R U R' U')3");
+console.log("rep", JSON.stringify(r.patternData.CORNERS));
+console.log(kp.definition.orbits.map(o => [o.orbitName, o.numPieces, o.numOrientations]));
