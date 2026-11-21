@@ -3,11 +3,12 @@
  * e non ha bisogno di un server che conosca le rotte), barra delle sezioni, service worker.
  *
  * Rotte:  #/  ·  #/m/<metodo>  ·  #/m/<metodo>/<step>  ·  #/m/<metodo>/<step>/<caso>
- *         #/ripasso  ·  #/notazione
+ *         #/cronometro  ·  #/ripasso  ·  #/notazione
  */
 import "./stile.css";
 import { registerSW } from "virtual:pwa-register";
 import { paginaCaso } from "./pagine/caso.ts";
+import { paginaCronometro } from "./pagine/cronometro.ts";
 import { paginaHome } from "./pagine/home.ts";
 import { paginaMetodo } from "./pagine/metodo.ts";
 import { paginaNotazione } from "./pagine/notazione.ts";
@@ -25,6 +26,7 @@ const scorrimenti = new Map<string, number>();
 function tabDi(parti: string[]): string {
   if (parti[0] === "ripasso") return "ripasso";
   if (parti[0] === "notazione") return "notazione";
+  if (parti[0] === "cronometro") return "cronometro";
   return "metodi";
 }
 
@@ -41,6 +43,7 @@ function mostra(): void {
   else if (parti[0] === "m" && parti[1]) chiudiPagina = paginaMetodo(vista, parti[1]);
   else if (parti[0] === "ripasso") chiudiPagina = paginaRipasso(vista);
   else if (parti[0] === "notazione") chiudiPagina = paginaNotazione(vista);
+  else if (parti[0] === "cronometro") chiudiPagina = paginaCronometro(vista);
   else paginaHome(vista);
 
   const tab = tabDi(parti);
@@ -63,7 +66,7 @@ function applicaLingua(): void {
   document.documentElement.lang = lingua();
   document.title = t("titoloDocumento");
   document.querySelector(".tabbar")?.setAttribute("aria-label", t("tabAria"));
-  const etichette: Record<string, string> = { metodi: t("tabMetodi"), ripasso: t("tabRipasso"), notazione: t("tabNotazione") };
+  const etichette: Record<string, string> = { metodi: t("tabMetodi"), cronometro: t("tabCronometro"), ripasso: t("tabRipasso"), notazione: t("tabNotazione") };
   document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
     a.querySelector("span")!.textContent = etichette[a.dataset.tab!]!;
   });

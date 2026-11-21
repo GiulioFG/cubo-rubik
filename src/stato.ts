@@ -9,6 +9,7 @@
  */
 
 import type { Caso } from "./dati/tipi.ts";
+import type { Tempo } from "./tempi.ts";
 
 /** 0 = da imparare, 1 = sto imparando, 2 = imparato. */
 export type Livello = 0 | 1 | 2;
@@ -34,6 +35,11 @@ interface Dati {
   ripeti: boolean;
   /** scelta con le bandierine; finché non la scegli, vale la lingua del telefono */
   lingua?: "it" | "en";
+  /**
+   * tutti i tempi del cronometro, dal più vecchio al più recente. ~40 byte l'uno: diecimila
+   * risoluzioni sono 400 kB, lontani dal limite di 5 MB di localStorage.
+   */
+  tempi?: Tempo[];
 }
 
 /** Italiano se il telefono è in italiano, altrimenti inglese. */
@@ -144,6 +150,24 @@ export const stato = {
   },
   set velocita(v: number) {
     dati.velocita = v;
+    salva();
+  },
+  /** Tutti i tempi, dal più vecchio al più recente (copia: modificarla non tocca lo stato). */
+  tempi(): Tempo[] {
+    return (dati.tempi ?? []).map((x) => ({ ...x }));
+  },
+  aggiungiTempo(ms: number): Tempo {
+    const nuovo: Tempo = { t: Math.round(ms), d: Date.now() };
+    (dati.tempi ??= []).push(nuovo);
+    salva();
+    return { ...nuovo };
+  },
+  /** Scarta (o ripristina) un tempo: resta nello storico, ma non conta nelle medie. */
+  scartaTempo(d: number, scartato: boolean): void {
+    const x = dati.tempi?.find((y) => y.d === d);
+    if (!x) return;
+    if (scartato) x.s = true;
+    else delete x.s;
     salva();
   },
   get lingua(): "it" | "en" {

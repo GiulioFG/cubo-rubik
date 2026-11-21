@@ -64,3 +64,11 @@ Italiano e inglese, con le bandierine nella home; la prima volta vale la lingua 
 - Interfaccia: `src/i18n.ts`. `en` ha il tipo di `it`, quindi una voce mancante non compila.
 - Contenuti (metodi, passi, gruppi, nomi e note dei casi): `src/dati/testi.ts`, separati dai dati
   degli algoritmi. `test/traduzioni.test.ts` pretende la traduzione di ogni caso, gruppo e passo.
+
+## Cronometro
+
+Sezione «Cronometro» (`src/pagine/cronometro.ts`): parte al rilascio (dito alzato, barra
+spaziatrice lasciata) e si ferma alla pressione; mentre corre copre tutto lo schermo, così
+qualunque tocco lo ferma. I conti stanno in `src/tempi.ts` (con `test/tempi.test.ts`): tempi
+troncati al centesimo e media di 5 come nelle gare WCA, cioè senza il migliore e il peggiore. I
+tempi scartati restano nello storico, barrati, ma non contano nelle medie; tutto finisce nel backup.

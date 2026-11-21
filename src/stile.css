@@ -444,7 +444,7 @@ img { display: block; }
   height: var(--tabbar);
   padding-bottom: var(--basso);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: color-mix(in srgb, var(--superficie) 85%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -537,3 +537,77 @@ img { display: block; }
 }
 .lingue button.on { opacity: 1; filter: none; background: var(--accento-velo); }
 .lingue svg { width: 28px; height: 19px; border-radius: 4px; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
+
+/* ---------- cronometro ---------- */
+/* niente selezione, menu del tocco lungo, zoom o scorrimento: il dito sta fermo lì anche a lungo */
+.crono-zona, .crono-schermo {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  cursor: pointer;
+}
+.crono-zona {
+  min-height: min(44dvh, 360px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px;
+  text-align: center;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.crono-tempo { font: 700 clamp(56px, 18vw, 96px)/1 var(--mono); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.crono-aiuto { font-size: 15px; color: var(--testo-2); max-width: 30ch; }
+.crono-zona.pronto { box-shadow: inset 0 0 0 3px var(--verde); }
+.crono-zona.pronto .crono-tempo { color: var(--verde); }
+.crono-schermo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: var(--alto) 16px var(--basso);
+}
+.crono-schermo .crono-tempo { font-size: clamp(72px, 24vw, 160px); }
+.crono-ultimo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 4px 0; font-size: 15px; color: var(--testo-2); }
+.crono-ultimo b { color: var(--testo); font: 700 17px var(--mono); }
+.barrato { text-decoration: line-through; opacity: 0.6; }
+.tasto-scarta {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #d70015;
+  background: rgba(255, 59, 48, 0.1);
+}
+.tasto-scarta.ripristina { color: var(--accento); background: var(--accento-velo); }
+@media (prefers-color-scheme: dark) { .tasto-scarta { color: #ff6961; background: rgba(255, 69, 58, 0.16); } }
+.crono-statistiche { display: grid; gap: 10px; margin-top: 14px; }
+.crono-media { padding: 14px 16px; }
+.crono-etichetta { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--testo-2); }
+.crono-valore { font: 700 40px/1.15 var(--mono); letter-spacing: -0.03em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.crono-valore.piccolo { font-size: 26px; }
+.crono-cinque { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font: 600 15px var(--mono); }
+.crono-cinque .fuori { color: var(--testo-3); }
+.crono-nota { margin-top: 8px; font-size: 13px; color: var(--testo-3); }
+.crono-due { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crono-due .scheda { padding: 12px 16px; }
+.crono-data { margin: 18px 4px 6px; font-size: 15px; font-weight: 650; }
+.crono-data:first-letter { text-transform: uppercase; }
+.crono-giorno { padding: 0 4px 0 16px; }
+.crono-riga { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; min-height: 52px; padding: 6px 8px 6px 0; }
+.crono-riga + .crono-riga { border-top: 0.5px solid var(--linea); }
+.crono-t { font: 700 19px var(--mono); font-variant-numeric: tabular-nums; }
+.crono-ora { font-size: 13px; color: var(--testo-2); font-variant-numeric: tabular-nums; }
+.crono-riga.scartato .crono-t { text-decoration: line-through; color: var(--testo-3); }
+.crono-altri { margin-top: 12px; }
+.crono-vuoto { padding: 24px 20px; }
+.crono-manca { margin-top: 6px; font-size: 15px; color: var(--testo-2); }
