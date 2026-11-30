@@ -37,6 +37,15 @@ npm run dev -- --port 5173 --strictPort      # in un altro terminale
 python strumenti/fotografa-miniature.py      # serve playwright per Python
 ```
 
+**Le frecce delle PLL** (quali pezzi gialli si scambiano e verso dove) sono disegnate sopra la
+vista dall'alto dalla stessa pagina, quindi stanno dentro la PNG: l'app non calcola niente. Le
+ricava dal modello `src/cubo/frecce.ts`, come in ogni schema delle PLL cioè **senza la U finale**
+(la Z scritta qui, letta alla lettera, farebbe girare anche i quattro angoli). Per le G ci sono due
+letture pari merito e vale quella che lascia fermo il blocco angolo+spigolo. `test/frecce.test.ts`
+controlla la forma di tutte e 21 (la T a forma di T, la H a croce…) e i versi delle coppie
+speculari. Se cubing.js cambia disegno della vista dall'alto, si rimisura `FACCIA` in
+`strumenti/miniature.ts`.
+
 ## Cose da sapere (già pagate)
 
 - **Mai spostare un `<twisty-player>` nel DOM**: cubing.js gli crea una seconda vista 3D a ogni
