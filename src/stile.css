@@ -444,7 +444,7 @@ img { display: block; }
   height: var(--tabbar);
   padding-bottom: var(--basso);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: color-mix(in srgb, var(--superficie) 85%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -611,3 +611,99 @@ img { display: block; }
 .crono-altri { margin-top: 12px; }
 .crono-vuoto { padding: 24px 20px; }
 .crono-manca { margin-top: 6px; font-size: 15px; color: var(--testo-2); }
+
+/* ---------------------------------------------------------------- cubo smart */
+/* colori delle fasi: gli stessi nelle barre, nelle medie e nelle schede */
+.f-croce { --fase: #ff9f0a; }
+.f-f2l { --fase: #0a84ff; }
+.f-oll { --fase: #e6b800; }
+.f-pll { --fase: #30b158; }
+
+.pulsante.piccolo { min-height: 36px; padding: 0 14px; font-size: 15px; border-radius: 11px; }
+.smart-collegamento { display: grid; gap: 10px; padding: 16px; }
+.smart-stato { display: flex; align-items: center; gap: 12px; }
+.smart-stato > div { flex: 1; display: grid; }
+.smart-stato small { color: var(--testo-2); font-size: 13px; }
+.smart-pallino { width: 10px; height: 10px; border-radius: 5px; background: var(--testo-3); }
+.smart-pallino.acceso { background: var(--verde); box-shadow: 0 0 0 4px var(--verde-velo); }
+.smart-nota { margin: 0; color: var(--testo-2); font-size: 15px; }
+.smart-nota.forte { color: var(--testo); font-weight: 600; }
+.smart-errore { margin: 0; color: #d70015; font-size: 15px; font-weight: 550; }
+.smart-avviso { margin: 0; color: var(--ambra); font-size: 15px; font-weight: 550; }
+.smart-link { text-align: center; color: var(--accento); font-size: 15px; padding: 6px; }
+.smart-dialogo { border: 0; padding: 18px; max-width: 420px; color: var(--testo); }
+.smart-dialogo::backdrop { background: rgba(0, 0, 0, 0.4); }
+.smart-dialogo h3 { margin: 0 0 8px; }
+.smart-dialogo p { color: var(--testo-2); font-size: 15px; }
+.campo {
+  width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linea);
+  background: var(--bg); color: var(--testo); font: 17px var(--mono);
+}
+.smart-azioni { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.palco-live { touch-action: auto; }
+.smart-sotto-cubo { display: grid; justify-items: center; gap: 6px; text-align: center; margin: 4px 0 8px; }
+.smart-sotto-cubo small { color: var(--testo-3); font-size: 12px; max-width: 320px; }
+.smart-tastierino { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 12px; }
+.smart-tastierino:empty { display: none; }
+.mossa-tasto {
+  min-height: 44px; border-radius: 10px; background: var(--superficie); box-shadow: var(--ombra);
+  font: 600 17px var(--mono); color: var(--testo);
+}
+.mossa-tasto:active { background: var(--accento-velo); }
+.smart-giro { margin-top: 12px; }
+.smart-scheda { padding: 14px 16px; display: grid; gap: 10px; }
+.smart-scheda.pronto, .smart-scheda.corre { justify-items: center; text-align: center; padding: 24px 16px; }
+.smart-scheda.pronto .smart-orologio { color: var(--verde); font-size: clamp(40px, 12vw, 64px); }
+.smart-titoletto { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--testo-2); margin-top: 4px; }
+.smart-titoletto small { text-transform: none; font-weight: 500; letter-spacing: 0; }
+.smart-scramble { font-size: 20px; }
+.smart-fase { font-size: 20px; font-weight: 650; color: var(--accento); }
+
+.smart-numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.smart-numero { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
+.smart-numero small { font-size: 12px; color: var(--testo-2); }
+.smart-numero b { font: 650 20px var(--mono); font-variant-numeric: tabular-nums; }
+.smart-fase-media { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 4px 10px; font-size: 15px; }
+.smart-fase-media i { height: 10px; border-radius: 5px; background: var(--fase); min-width: 4px; }
+.smart-fase-media b { font: 600 15px var(--mono); text-align: right; }
+.smart-fase-media small { grid-column: 2 / 4; color: var(--testo-3); font-size: 12px; margin-top: -2px; }
+.smart-caso { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 0.5px solid var(--linea); font-size: 15px; color: var(--testo); }
+.smart-caso small { color: var(--testo-2); font-size: 13px; text-align: right; }
+a.smart-caso span { color: var(--accento); }
+
+.smart-righe { overflow: hidden; }
+.smart-riga { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; color: var(--testo); }
+.smart-riga + .smart-riga { border-top: 0.5px solid var(--linea); }
+.smart-riga-tempo { font: 650 17px var(--mono); font-variant-numeric: tabular-nums; }
+.smart-riga small { color: var(--testo-2); font-size: 13px; }
+.smart-barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.smart-barra i { background: var(--fase); min-width: 3px; }
+.smart-analisi > .smart-barra { height: 10px; margin: 12px 0 0; }
+
+.smart-grande { margin: 2px 0 6px; font: 700 48px/1.05 var(--mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.smart-analisi { display: grid; gap: 0; }
+.smart-analisi > .smart-numeri { margin-top: 6px; }
+.smart-chips { margin-top: 6px; justify-content: center; }
+.replay-orologio {
+  position: absolute; right: 20px; top: 10px; padding: 4px 10px; border-radius: 10px;
+  background: var(--superficie); box-shadow: var(--ombra); font: 650 17px var(--mono); font-variant-numeric: tabular-nums;
+}
+.smart-consiglio { display: grid; gap: 6px; padding: 4px 0 10px; }
+.smart-consiglio + .smart-consiglio { border-top: 0.5px solid var(--linea); padding-top: 12px; }
+.smart-consiglio p { margin: 0; font-size: 15px; line-height: 1.4; }
+.smart-consiglio-piede { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.smart-consiglio-piede a { color: var(--accento); font-weight: 550; }
+.smart-risparmio { color: var(--verde); font-weight: 650; background: var(--verde-velo); padding: 2px 8px; border-radius: 8px; }
+.smart-fase-scheda { margin-bottom: 10px; border-left: 4px solid var(--fase); }
+.smart-fase-testa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.smart-fase-tempo { font: 650 17px var(--mono); font-variant-numeric: tabular-nums; }
+.smart-fase-barra { height: 6px; border-radius: 3px; background: var(--rilievo); overflow: hidden; }
+.smart-fase-barra i { display: block; height: 100%; background: var(--fase); }
+.smart-fase-barra u { display: block; height: 100%; background: color-mix(in srgb, var(--superficie) 55%, transparent); }
+.smart-dettagli { margin: 0; color: var(--testo-2); font-size: 14px; }
+.smart-dettagli a, .smart-caso-riga a { color: var(--accento); font-weight: 550; }
+.smart-caso-riga { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 15px; }
+.smart-etichetta { font-size: 12px; font-weight: 650; color: var(--ambra); background: var(--ambra-velo); padding: 2px 7px; border-radius: 7px; }
+.smart-mosse { font: 14px/1.5 var(--mono); color: var(--testo-2); word-spacing: 0.15em; overflow-wrap: anywhere; }
+.smart-fase-scheda .pulsante { justify-self: start; }
+.smart-elimina { margin-top: 24px; color: #d70015; }

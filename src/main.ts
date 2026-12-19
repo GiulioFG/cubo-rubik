@@ -4,6 +4,7 @@
  *
  * Rotte:  #/  ·  #/m/<metodo>  ·  #/m/<metodo>/<step>  ·  #/m/<metodo>/<step>/<caso>
  *         #/cronometro  ·  #/ripasso  ·  #/notazione
+ *         #/smart  ·  #/smart/r/<quando>  ·  #/smart/esempio
  */
 import "./stile.css";
 import { registerSW } from "virtual:pwa-register";
@@ -13,6 +14,8 @@ import { paginaHome } from "./pagine/home.ts";
 import { paginaMetodo } from "./pagine/metodo.ts";
 import { paginaNotazione } from "./pagine/notazione.ts";
 import { paginaRipasso } from "./pagine/ripasso.ts";
+import { paginaRisoluzione } from "./pagine/risoluzione.ts";
+import { paginaSmart } from "./pagine/smart.ts";
 import { paginaStep } from "./pagine/step.ts";
 import { lingua, t } from "./i18n.ts";
 import { chiediSpazioPersistente } from "./stato.ts";
@@ -27,6 +30,7 @@ function tabDi(parti: string[]): string {
   if (parti[0] === "ripasso") return "ripasso";
   if (parti[0] === "notazione") return "notazione";
   if (parti[0] === "cronometro") return "cronometro";
+  if (parti[0] === "smart") return "smart";
   return "metodi";
 }
 
@@ -44,6 +48,9 @@ function mostra(): void {
   else if (parti[0] === "ripasso") chiudiPagina = paginaRipasso(vista);
   else if (parti[0] === "notazione") chiudiPagina = paginaNotazione(vista);
   else if (parti[0] === "cronometro") chiudiPagina = paginaCronometro(vista);
+  else if (parti[0] === "smart" && parti[1] === "r" && parti[2]) chiudiPagina = paginaRisoluzione(vista, parti[2]);
+  else if (parti[0] === "smart" && parti[1] === "esempio") chiudiPagina = paginaRisoluzione(vista, "esempio");
+  else if (parti[0] === "smart") chiudiPagina = paginaSmart(vista);
   else paginaHome(vista);
 
   const tab = tabDi(parti);
@@ -66,7 +73,7 @@ function applicaLingua(): void {
   document.documentElement.lang = lingua();
   document.title = t("titoloDocumento");
   document.querySelector(".tabbar")?.setAttribute("aria-label", t("tabAria"));
-  const etichette: Record<string, string> = { metodi: t("tabMetodi"), cronometro: t("tabCronometro"), ripasso: t("tabRipasso"), notazione: t("tabNotazione") };
+  const etichette: Record<string, string> = { metodi: t("tabMetodi"), cronometro: t("tabCronometro"), smart: t("tabSmart"), ripasso: t("tabRipasso"), notazione: t("tabNotazione") };
   document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
     a.querySelector("span")!.textContent = etichette[a.dataset.tab!]!;
   });
