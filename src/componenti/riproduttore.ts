@@ -22,7 +22,7 @@ import { h, icona } from "./ui.ts";
 setTwistyDebug({ shareAllNewRenderers: "never" });
 
 /** Restituisce subito al sistema i contesti WebGL di un player che non si vedrà più. */
-async function liberaContesti(p: TwistyPlayer): Promise<void> {
+export async function liberaContesti(p: TwistyPlayer): Promise<void> {
   try {
     for (const c of await p.experimentalCurrentCanvases()) {
       const gl = (c.getContext("webgl2") ?? c.getContext("webgl")) as WebGLRenderingContext | null;

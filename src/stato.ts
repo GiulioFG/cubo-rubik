@@ -40,7 +40,31 @@ interface Dati {
    * risoluzioni sono 400 kB, lontani dal limite di 5 MB di localStorage.
    */
   tempi?: Tempo[];
+  /**
+   * le risoluzioni fatte sul cubo smart, dalla più vecchia: scramble, mosse e tempi, niente
+   * analisi (si ricalcola, così migliora anche sulle vecchie). Circa 1 kB l'una (mosse e tempi
+   * di una risoluzione da 60 mosse), al massimo MAX_SMART: 1 MB nel caso peggiore.
+   */
+  smart?: RisoluzioneSmart[];
+  /** MAC dei cubi GAN per nome, quando il browser non sa leggerlo da solo */
+  mac?: Record<string, string>;
 }
+
+/** Una risoluzione sul cubo smart, come si salva. Mosse nella notazione del cubo (bianco sopra). */
+export interface RisoluzioneSmart {
+  /** quando (Date.now()); fa anche da identificativo, ed è lo stesso del tempo nel cronometro */
+  d: number;
+  /** scramble */
+  s: string;
+  /** mosse, separate da spazi */
+  m: string;
+  /** ms dalla prima mossa, uno per mossa */
+  t: number[];
+  /** nome del cubo */
+  c?: string;
+}
+
+const MAX_SMART = 1000;
 
 /** Italiano se il telefono è in italiano, altrimenti inglese. */
 function linguaDelTelefono(): "it" | "en" {
@@ -54,12 +78,52 @@ function linguaDelTelefono(): "it" | "en" {
 const CHIAVE = "cubo-algoritmi:v1";
 const VUOTO: Dati = { v: 1, casi: {}, velocita: 1, ripeti: false };
 
+const MAC = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
+/** mosse del cubo: quarti di giro, uno spazio fra l'uno e l'altro */
+const MOSSE_CUBO = /^[URFDLB]'?( [URFDLB]'?)*$/;
+/** scramble WCA: facce, mezzi giri e versi */
+const SCRAMBLE = /^[URFDLB](2'?|')?( [URFDLB](2'?|')?)*$/;
+
+function risoluzioneValida(x: unknown): x is RisoluzioneSmart {
+  const r = x as RisoluzioneSmart;
+  return !!r && typeof r.d === "number" && Number.isFinite(r.d) &&
+    typeof r.s === "string" && SCRAMBLE.test(r.s) &&
+    typeof r.m === "string" && MOSSE_CUBO.test(r.m) &&
+    Array.isArray(r.t) && r.t.every((n) => typeof n === "number" && Number.isFinite(n)) &&
+    r.t.length === r.m.split(" ").length &&
+    (r.c === undefined || typeof r.c === "string");
+}
+
+/**
+ * Da un JSON letto (localStorage o backup) ai dati: le parti del cubo smart si controllano voce per
+ * voce, così un file rovinato o scritto a mano perde solo le voci storte e non blocca le pagine.
+ */
+function normalizza(d: Partial<Dati>): Dati {
+  const out = { ...VUOTO, ...d, casi: { ...d.casi } } as Dati;
+  if (d.smart !== undefined) {
+    const buone = Array.isArray(d.smart) ? d.smart.filter(risoluzioneValida) : [];
+    if (buone.length) out.smart = buone;
+    else delete out.smart;
+  }
+  if (d.mac !== undefined) {
+    const buoni = d.mac && typeof d.mac === "object"
+      ? Object.fromEntries(Object.entries(d.mac).filter(([, v]) => typeof v === "string" && MAC.test(v)))
+      : {};
+    if (Object.keys(buoni).length) out.mac = buoni;
+    else delete out.mac;
+  }
+  return out;
+}
+
+/** Cresce quando cambiano le varianti: chi tiene in memoria analisi fatte con esse sa che vanno rifatte. */
+let revisioneVarianti = 0;
+
 function carica(): Dati {
   try {
     const t = localStorage.getItem(CHIAVE);
     if (t) {
       const d = JSON.parse(t) as Partial<Dati>;
-      if (d && d.v === 1 && typeof d.casi === "object") return { ...VUOTO, ...d, casi: { ...d.casi } } as Dati;
+      if (d && d.v === 1 && typeof d.casi === "object") return normalizza(d);
     }
   } catch {
     /* spazio non disponibile o dato rovinato: si riparte da zero, senza bloccare l'app */
@@ -123,6 +187,7 @@ export const stato = {
   },
   aggiungiVariante(id: string, alg: string): void {
     (caso(id).v ??= []).push(alg);
+    revisioneVarianti++;
     salva();
   },
   /**
@@ -133,6 +198,7 @@ export const stato = {
     const c = dati.casi[id];
     if (!c?.v) return;
     c.v.splice(indice - quanteDati, 1);
+    revisioneVarianti++;
     if (c.p === indice) c.p = 0;
     else if ((c.p ?? 0) > indice) c.p! -= 1;
     pulisci(id);
@@ -156,8 +222,8 @@ export const stato = {
   tempi(): Tempo[] {
     return (dati.tempi ?? []).map((x) => ({ ...x }));
   },
-  aggiungiTempo(ms: number): Tempo {
-    const nuovo: Tempo = { t: Math.round(ms), d: Date.now() };
+  aggiungiTempo(ms: number, quando = Date.now()): Tempo {
+    const nuovo: Tempo = { t: Math.round(ms), d: quando };
     (dati.tempi ??= []).push(nuovo);
     salva();
     return { ...nuovo };
@@ -168,6 +234,48 @@ export const stato = {
     if (!x) return;
     if (scartato) x.s = true;
     else delete x.s;
+    salva();
+  },
+  /** Le risoluzioni sul cubo smart, dalla più vecchia (copie). */
+  risoluzioniSmart(): RisoluzioneSmart[] {
+    return (dati.smart ?? []).map((x) => ({ ...x, t: [...x.t] }));
+  },
+  risoluzioneSmart(d: number): RisoluzioneSmart | undefined {
+    const x = dati.smart?.find((y) => y.d === d);
+    return x ? { ...x, t: [...x.t] } : undefined;
+  },
+  /** Salva una risoluzione finita e mette il suo tempo anche nel cronometro (stesso `d`). */
+  aggiungiRisoluzioneSmart(r: Omit<RisoluzioneSmart, "d">): RisoluzioneSmart {
+    const nuova: RisoluzioneSmart = { ...r, d: Date.now() };
+    (dati.smart ??= []).push(nuova);
+    if (dati.smart.length > MAX_SMART) dati.smart.splice(0, dati.smart.length - MAX_SMART);
+    // aggiungiTempo salva anche le risoluzioni: una scrittura sola
+    stato.aggiungiTempo(nuova.t.at(-1) ?? 0, nuova.d);
+    return { ...nuova, t: [...nuova.t] };
+  },
+  /** Toglie una risoluzione e anche il suo tempo nel cronometro (stesso `d`), come è entrata. */
+  eliminaRisoluzioneSmart(d: number): void {
+    if (!dati.smart) return;
+    dati.smart = dati.smart.filter((x) => x.d !== d);
+    if (dati.tempi) dati.tempi = dati.tempi.filter((x) => x.d !== d);
+    salva();
+  },
+  /** Numero che cambia a ogni variante aggiunta o tolta (vedi smart/archivio.ts). */
+  get revisioneVarianti(): number {
+    return revisioneVarianti;
+  },
+  macCubo(nome: string): string | null {
+    return dati.mac?.[nome] ?? null;
+  },
+  impostaMacCubo(nome: string, mac: string): void {
+    (dati.mac ??= {})[nome] = mac;
+    salva();
+  },
+  /** Il MAC salvato non funzionava (il cubo resta muto): la prossima volta lo si richiede. */
+  dimenticaMacCubo(nome: string): void {
+    if (!dati.mac?.[nome]) return;
+    delete dati.mac[nome];
+    if (!Object.keys(dati.mac).length) delete dati.mac;
     salva();
   },
   get lingua(): "it" | "en" {
@@ -202,7 +310,8 @@ export const stato = {
     try {
       const d = JSON.parse(testo) as Partial<Dati>;
       if (!d || d.v !== 1 || typeof d.casi !== "object") return false;
-      dati = { ...VUOTO, ...d, casi: { ...d.casi } } as Dati;
+      dati = normalizza(d);
+      revisioneVarianti++;
       salva();
       return true;
     } catch {

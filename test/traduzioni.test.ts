@@ -64,8 +64,11 @@ describe("traduzioni", () => {
     expect(t("mosse", 7)).toBe("7 moves");
     expect(t("casi", 1)).toBe("1 case");
     expect(Object.keys(DIZIONARI.en).sort()).toEqual(Object.keys(DIZIONARI.it).sort());
-    // niente voce inglese rimasta in italiano per distrazione (stessa stringa nelle due lingue)
+    // niente voce inglese rimasta in italiano per distrazione (stessa stringa nelle due lingue),
+    // tranne le sigle e i termini dello speedcubing che si dicono uguali ovunque
+    const UGUALI_PER_DAVVERO = new Set(["tabSmart", "faseF2l", "faseOll", "fasePll", "scramble"]);
     const uguali = Object.keys(DIZIONARI.it).filter((k) => {
+      if (UGUALI_PER_DAVVERO.has(k)) return false;
       const a = DIZIONARI.it[k as keyof typeof DIZIONARI.it], b = DIZIONARI.en[k as keyof typeof DIZIONARI.en];
       return typeof a === "string" && a === b && !/^[＋+]?\s*$/.test(a);
     });

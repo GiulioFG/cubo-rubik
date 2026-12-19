@@ -11,7 +11,7 @@ Convenzione: **giallo sopra, verde davanti**, bianco sotto.
 ```bash
 npm install
 npm run dev        # sviluppo (http://localhost:5173, anche da telefono sulla stessa rete)
-npm test           # 200 controlli sugli algoritmi (vedi sotto)
+npm test           # 288 controlli: algoritmi, traduzioni, analisi del cubo smart
 npm run build      # build in dist/ (tsc + vite + service worker)
 npm run preview    # serve dist/ per provarla come in produzione
 ```
@@ -81,3 +81,36 @@ spaziatrice lasciata) e si ferma alla pressione; mentre corre copre tutto lo sch
 qualunque tocco lo ferma. I conti stanno in `src/tempi.ts` (con `test/tempi.test.ts`): tempi
 troncati al centesimo e media di 5 come nelle gare WCA, cioè senza il migliore e il peggiore. I
 tempi scartati restano nello storico, barrati, ma non contano nelle medie; tutto finisce nel backup.
+
+## Cubo smart
+
+Sezione «Smart» (`src/pagine/smart.ts`, analisi in `src/pagine/risoluzione.ts`): un cubo GAN si
+collega via Bluetooth, il cubo 3D si muove in tempo reale, lo scramble è guidato mossa per mossa
+(con la correzione se sbagli) e il tempo parte alla prima faccia girata e si ferma a cubo risolto.
+Ogni risoluzione viene divisa in fasi, con casi e algoritmi riconosciuti e consigli su come
+migliorare; si rivede in 3D a velocità reale, tutta o una fase alla volta.
+
+- **Dove funziona**: serve Web Bluetooth, cioè Chrome/Edge sul computer, Chrome su Android,
+  **Bluefy su iPhone** (Safari non ha il Bluetooth e Apple non lo aggiungerà). Senza cubo c'è il
+  simulatore (tasti a schermo, o la tastiera come il cubo virtuale di csTimer) e un esempio di analisi.
+- **Libreria**: `gan-web-bluetooth` (protocolli GAN Gen2, Gen3, Gen4), scaricata solo quando ti
+  colleghi. I cubi GAN cifrano i messaggi con il loro MAC: se il browser non lo legge da solo,
+  l'app lo chiede una volta e lo ricorda (`stato.macCubo`). Il GAN i4 non è nella lista ufficiale
+  della libreria: va provato con il cubo in mano.
+- **Notazione**: il cubo dice quale faccia gira riconoscendola dal centro, con bianco sopra.
+  `src/smart/notazione.ts` traduce nel sistema dell'app (giallo sopra: U↔D, R↔L) e riscrive gli
+  algoritmi in «giri di faccia» (r = L, M = R L'…) per confrontarli con quello che hai fatto.
+  `test/smart-notazione.test.ts` lo prova su ogni algoritmo dei dati.
+- **Analisi** (`src/smart/analisi.ts`, senza DOM): fase finita = prima volta che il cubo arriva a
+  croce / 1-4 coppie / OLL / risolto (come csTimer). Casi riconosciuti provando gli algoritmi dei
+  dati con le aggiustate; OLL e PLL in 2 look riconosciute dalla croce gialla (o dagli angoli)
+  seguita da una pausa. La croce più corta viene da una tabella dei 4 spigoli bianchi (`croce.ts`).
+  Si salvano solo scramble, mosse e tempi: l'analisi si ricalcola, quindi migliora anche sulle vecchie.
+- **Tempi**: quelli dell'orologio interno del cubo, corretti sulla deriva con una retta dei minimi
+  quadrati (`orologio.ts`), non quelli di arrivo via Bluetooth.
+- **Consigli** (`consigli.ts`): ogni consiglio nasce da un numero (mosse in più della croce più
+  corta, pausa prima di una coppia, 2 look, riconoscimento lento…) e porta una stima del tempo
+  risparmiato; si mostrano dal più pesante. Le soglie stanno in `SOGLIE`.
+- **Test senza cubo**: le risoluzioni di prova si costruiscono al contrario (soluzione CFOP vera
+  fatta con gli algoritmi dell'app, scramble = inverso), `src/smart/demo.ts`.
+- Le risoluzioni stanno nel backup (al massimo 1000) e il loro tempo entra anche nel cronometro.
