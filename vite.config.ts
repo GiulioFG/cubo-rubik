@@ -1,5 +1,31 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+/** I file della build con dentro un pezzo di cubing.js. */
+const PEZZO_CUBING = /(^|\/)cubing-[^/]*$/;
+/** Quello che un pezzo di cubing.js può importare: altri pezzi di cubing.js e i due aiutanti del bundler. */
+const AMMESSI_DA_CUBING = /(^|\/)(cubing-|rolldown-runtime|preload-helper)[^/]*$/;
+
+/**
+ * Guardia: se un pezzo di cubing.js importa altro (cioè codice dell'app), il worker del risolutore
+ * lo caricherebbe e si romperebbe su `document`, con lo scramble che non compare più. Meglio una
+ * build che fallisce.
+ */
+export function cubingIsolato(): Plugin {
+  return {
+    name: "cubing-isolato",
+    apply: "build",
+    generateBundle(_opzioni, pacchetto) {
+      for (const pezzo of Object.values(pacchetto)) {
+        if (pezzo.type !== "chunk" || !PEZZO_CUBING.test(pezzo.fileName)) continue;
+        const estranei = [...pezzo.imports, ...pezzo.dynamicImports].filter((f) => !AMMESSI_DA_CUBING.test(f));
+        if (estranei.length) {
+          this.error(`${pezzo.fileName} importa ${estranei.join(", ")}: il worker di cubing.js caricherebbe codice dell'app`);
+        }
+      }
+    },
+  };
+}
 
 /**
  * base "./": l'app funziona da qualunque cartella (GitHub Pages la mette in /<nome-repo>/).
@@ -20,20 +46,25 @@ export default defineConfig({
     //     finiva per caricare il codice dell'app, che cerca `document` e lì non c'è;
     //  2. gli import dinamici dentro cubing.js passavano dall'aiutante di Vite che precarica i file
     //     aggiungendo <link> alla pagina: di nuovo `document`.
-    // Quindi: ogni file di cubing.js resta un pezzo a sé, come lo spezza cubing.js stesso, e dentro
-    // cubing.js niente precaricamento.
+    // Quindi: ogni file di cubing.js resta un pezzo a sé, come lo spezza cubing.js stesso (e
+    // l'aiutante di Vite un pezzo suo, che non tocca `document` finché non deve precaricare);
+    // dagli import dentro cubing.js niente precaricamento; e cubingIsolato() fa fallire la build
+    // se un pezzo di cubing.js torna a importare codice dell'app.
     modulePreload: {
-      resolveDependencies: (pezzo, dipendenze) => (pezzo.includes("cubing-") ? [] : dipendenze),
+      // hostId: il pezzo che contiene l'import
+      resolveDependencies: (_importato, dipendenze, { hostId }) => (PEZZO_CUBING.test(hostId) ? [] : dipendenze),
     },
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
+            { name: "preload-helper", test: /vite[\\/]preload-helper/, priority: 2 },
             {
               name: (id) => {
                 const m = /[\\/]node_modules[\\/]cubing[\\/]dist[\\/]lib[\\/]cubing[\\/](.+)\.js$/.exec(id);
                 return m ? `cubing-${m[1]!.replace(/[\\/]/g, "-")}` : null;
               },
+              priority: 1,
             },
           ],
         },
@@ -41,6 +72,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    cubingIsolato(),
     VitePWA({
       // «prompt»: la versione nuova scaricata aspetta che l'app le dica di subentrare
       // (aggiornamenti.ts). Con «autoUpdate» e la registrazione fatta dall'app (injectRegister:
