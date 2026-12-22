@@ -7,7 +7,7 @@
  *         #/smart  ·  #/smart/r/<quando>  ·  #/smart/esempio
  */
 import "./stile.css";
-import { registerSW } from "virtual:pwa-register";
+import { avviaAggiornamenti } from "./aggiornamenti.ts";
 import { paginaCaso } from "./pagine/caso.ts";
 import { paginaCronometro } from "./pagine/cronometro.ts";
 import { paginaHome } from "./pagine/home.ts";
@@ -92,6 +92,6 @@ applicaLingua();
 mostra();
 chiediSpazioPersistente();
 
-// Aggiornamento silenzioso: la nuova versione si prende alla prossima apertura, e offline
-// l'app gira dalla cache. In sviluppo il plugin non registra niente.
-registerSW({ immediate: true });
+// Offline l'app gira dalla cache; le versioni nuove si scaricano in sottofondo (aggiornamenti.ts).
+// In sviluppo il plugin non registra niente.
+avviaAggiornamenti();
