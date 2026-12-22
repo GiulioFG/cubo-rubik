@@ -14,6 +14,31 @@ export default defineConfig({
     target: "es2022",
     // il motore 3D di cubing.js è un pezzo unico da ~500 kB: è previsto, non è un errore
     chunkSizeWarningLimit: 700,
+    // Il risolutore di cubing.js (scramble, «Ho già mescolato») gira in un worker, che importa i
+    // pezzi di cubing.js di cui ha bisogno. Due cose lo rompevano nella build (non in sviluppo):
+    //  1. lasciato fare, il bundler fondeva moduli di cubing.js con quelli dell'app, e il worker
+    //     finiva per caricare il codice dell'app, che cerca `document` e lì non c'è;
+    //  2. gli import dinamici dentro cubing.js passavano dall'aiutante di Vite che precarica i file
+    //     aggiungendo <link> alla pagina: di nuovo `document`.
+    // Quindi: ogni file di cubing.js resta un pezzo a sé, come lo spezza cubing.js stesso, e dentro
+    // cubing.js niente precaricamento.
+    modulePreload: {
+      resolveDependencies: (pezzo, dipendenze) => (pezzo.includes("cubing-") ? [] : dipendenze),
+    },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: (id) => {
+                const m = /[\\/]node_modules[\\/]cubing[\\/]dist[\\/]lib[\\/]cubing[\\/](.+)\.js$/.exec(id);
+                return m ? `cubing-${m[1]!.replace(/[\\/]/g, "-")}` : null;
+              },
+            },
+          ],
+        },
+      },
+    },
   },
   plugins: [
     VitePWA({
