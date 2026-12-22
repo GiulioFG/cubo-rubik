@@ -235,8 +235,15 @@ export function paginaSmart(vista: HTMLElement): () => void {
     if (!sessione.kp || !sessione.cubo) return;
     giro = { tipo: "preparo" };
     disegnaGiro();
-    const { randomScrambleForEvent } = await import("cubing/scramble");
-    const scramble = (await randomScrambleForEvent("333")).toString();
+    let scramble: string;
+    try {
+      const { randomScrambleForEvent } = await import("cubing/scramble");
+      scramble = (await randomScrambleForEvent("333")).toString();
+    } catch {
+      // generatore non scaricato (offline): si torna all'inizio invece di restare su «Preparo»
+      if (!chiusa && giro.tipo === "preparo") annullaGiro();
+      return;
+    }
     if (chiusa || giro.tipo !== "preparo") return;
     await pianifica(scramble);
   }

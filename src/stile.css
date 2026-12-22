@@ -434,6 +434,28 @@ img { display: block; }
 .azioni-dati { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .piccolo { font-size: 13px; color: var(--testo-3); margin: 8px 4px 0; }
 
+/* ---------- versione e aggiornamenti ---------- */
+.versione-app { margin: 28px 0 0; text-align: center; color: var(--testo-3); font-size: 12px; }
+.avviso-aggiornamento {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar) + 12px);
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: 0 0 0 0.5px var(--linea), 0 6px 24px rgba(0, 0, 0, 0.35);
+  color: var(--testo);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+button.avviso-aggiornamento { color: var(--accento); cursor: pointer; }
+
 /* ---------- barra delle sezioni (in basso) ---------- */
 .tabbar {
   position: fixed;

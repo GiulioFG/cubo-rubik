@@ -8,6 +8,8 @@ import { VitePWA } from "vite-plugin-pwa";
  */
 export default defineConfig({
   base: "./",
+  // la data della build, mostrata in fondo alla home: dice quale versione si sta guardando
+  define: { __COSTRUITA__: JSON.stringify(new Date().toISOString()) },
   build: {
     target: "es2022",
     // il motore 3D di cubing.js è un pezzo unico da ~500 kB: è previsto, non è un errore
@@ -15,7 +17,11 @@ export default defineConfig({
   },
   plugins: [
     VitePWA({
-      registerType: "autoUpdate",
+      // «prompt»: la versione nuova scaricata aspetta che l'app le dica di subentrare
+      // (aggiornamenti.ts). Con «autoUpdate» e la registrazione fatta dall'app (injectRegister:
+      // false) il plugin non la faceva mai subentrare: restava in attesa finché tutte le schede
+      // non erano chiuse, cioè su iPhone quasi mai, e ricaricare non bastava.
+      registerType: "prompt",
       injectRegister: false,
       manifest: {
         name: "Cubo · algoritmi",

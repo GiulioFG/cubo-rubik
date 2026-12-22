@@ -76,6 +76,10 @@ export function paginaHome(vista: HTMLElement): void {
   }
 
   vista.append(h("h2", { class: "etichetta-sezione" }, t("avanzamento")), sezioneBackup());
+
+  // quale versione si sta guardando (dopo un aggiornamento si vede subito se è arrivata)
+  const quando = new Date(__COSTRUITA__).toLocaleString(document.documentElement.lang, { dateStyle: "short", timeStyle: "short" });
+  vista.append(h("p", { class: "versione-app" }, t("versione", quando)));
 }
 
 /** Esporta/importa: l'avanzamento vive solo su questo telefono, il file è la copia di sicurezza. */
