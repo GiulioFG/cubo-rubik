@@ -12,10 +12,11 @@ import type { KPattern } from "cubing/kpuzzle";
 import { creaCuboLive, type CuboLive } from "../componenti/cubo-smart.ts";
 import { h } from "../componenti/ui.ts";
 import { t } from "../i18n.ts";
-import { stato, type RisoluzioneSmart } from "../stato.ts";
+import { algoritmiDi, stato, type RisoluzioneSmart } from "../stato.ts";
 import { formatta } from "../tempi.ts";
-import { livelloCubo, type Analisi } from "../smart/analisi.ts";
-import { analisiDiTutte, indirizzoCaso, nomeDelCaso } from "../smart/archivio.ts";
+import { analizza, livelloCubo, type Analisi } from "../smart/analisi.ts";
+import { analisiDi, analisiDiTutte, indirizzoCaso, nomeDelCaso, registrazioneDi } from "../smart/archivio.ts";
+import { risoluzioneDemo } from "../smart/demo.ts";
 import type { FaseCfop } from "../smart/consigli.ts";
 import { avanza, correzione, nuovaGuida, restoDelPasso, type StatoGuida } from "../smart/guida-scramble.ts";
 import { traduci } from "../smart/notazione.ts";
@@ -30,7 +31,8 @@ type Giro =
   | { tipo: "preparo" }
   | { tipo: "mescola"; scramble: string; guida: StatoGuida; obiettivo: KPattern; dalRisolto: boolean }
   | { tipo: "pronto"; scramble: string }
-  | { tipo: "corre"; scramble: string; mosse: EventoMossa[]; livello: number };
+  | { tipo: "corre"; scramble: string; mosse: EventoMossa[]; livello: number; analisi: Analisi | null }
+  | { tipo: "finita"; d: number; analisi: Analisi };
 
 /** Tastiera del simulatore, come il cubo virtuale di csTimer. Mosse viste con il giallo sopra. */
 const TASTI: Record<string, string> = {
@@ -43,6 +45,11 @@ const NELL_ELENCO = 30;
 
 const FASI_CFOP: FaseCfop[] = ["croce", "f2l", "oll", "pll"];
 const nomeFaseCfop = (f: FaseCfop) => ({ croce: t("faseCroce"), f2l: t("faseF2l"), oll: t("faseOll"), pll: t("fasePll") })[f];
+
+/** Brave tiene il Bluetooth dei siti spento finché non lo si attiva nelle sue impostazioni sperimentali. */
+function braveBrowser(): boolean {
+  return !!(navigator as Navigator & { brave?: unknown }).brave;
+}
 
 function iPhone(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -90,9 +97,16 @@ export function paginaSmart(vista: HTMLElement): () => void {
   let cubo3d: CuboLive | null = null;
   let raf = 0;
   let chiusa = false;
+  let riscaldata = false;
+  let riscaldamento: ReturnType<typeof setTimeout> | undefined;
   let messaggio = "";
   /** «Il cubo è risolto»: durante una risoluzione non c'è, salverebbe una risoluzione finta */
-  const pulsanteRisolto = h("button", { class: "pulsante secondario piccolo", onclick: () => void sessione.azzera() }, t("cuboRisolto"));
+  const pulsanteRisolto = h("button", { class: "pulsante secondario piccolo", onclick: (e: Event) => { (e.currentTarget as HTMLElement).blur(); void sessione.azzera(); } }, t("cuboRisolto"));
+  /** col giroscopio: la posizione attuale del cubo in mano diventa quella dritta */
+  const pulsanteCentra = h("button", { class: "pulsante secondario piccolo", hidden: true, title: t("centraNota"), onclick: (e: Event) => { (e.currentTarget as HTMLElement).blur(); cubo3d?.centra(); } }, t("centra"));
+  // sul telefono il title non si vede: la spiegazione sta sotto, scritta
+  const notaCentra = h("small", { hidden: true }, t("centraNota"));
+  const mostraCentra = (si: boolean) => { pulsanteCentra.hidden = !si; notaCentra.hidden = !si; };
 
   // --- struttura ---
   const collegamento = h("div", { class: "scheda smart-collegamento" });
@@ -102,15 +116,16 @@ export function paginaSmart(vista: HTMLElement): () => void {
   const zonaStatistiche = h("div", { class: "smart-statistiche" });
   const elenco = h("div", { class: "smart-elenco" });
 
+  const sottotitolo = h("p", { class: "sottotitolo" }, t("smartSottotitolo"));
   vista.append(
     h("div", { class: "pagina-alta" },
       h("h1", { class: "titolo-grande" }, t("smart")),
-      h("p", { class: "sottotitolo" }, t("smartSottotitolo")),
+      sottotitolo,
     ),
     collegamento,
     zonaCubo,
-    tastierino,
     zonaGiro,
+    tastierino,
     zonaStatistiche,
     h("h2", { class: "etichetta-sezione" }, t("leTueRisoluzioni")),
     elenco,
@@ -120,6 +135,7 @@ export function paginaSmart(vista: HTMLElement): () => void {
 
   function disegnaCollegamento() {
     const s = sessione.sorgente;
+    sottotitolo.hidden = !!s; // collegato: spazio al cubo e al tempo
     if (s) {
       collegamento.replaceChildren(
         h("div", { class: "smart-stato" },
@@ -130,7 +146,6 @@ export function paginaSmart(vista: HTMLElement): () => void {
           ),
           h("button", { class: "pulsante secondario piccolo", onclick: () => void sessione.scollega() }, t("scollega")),
         ),
-        ...(s.tipo === "simulato" ? [h("p", { class: "smart-nota" }, t("simulatoreNota"))] : []),
       );
       return;
     }
@@ -168,8 +183,16 @@ export function paginaSmart(vista: HTMLElement): () => void {
     } catch (e) {
       if (sessione.sorgente) return; // nel frattempo è partito altro (il simulatore): errore vecchio
       const err = e as Error;
-      // NotFoundError: la finestra del browser è stata chiusa senza scegliere un cubo
-      messaggio = err?.name === "NotFoundError" ? t("nessunCuboScelto") : t("erroreCollegamento", err?.message ?? String(e));
+      // NotFoundError: finestra chiusa senza scegliere un cubo, oppure il browser non ha il
+      // Bluetooth (spento, o bloccato come fa Brave): in quel caso la finestra non si apre nemmeno.
+      if (err?.name === "NotFoundError") {
+        const bt = (navigator as Navigator & { bluetooth?: { getAvailability?(): Promise<boolean> } }).bluetooth;
+        const disponibile = (await bt?.getAvailability?.().catch(() => true)) ?? true;
+        if (chiusa || sessione.sorgente) return;
+        messaggio = disponibile ? t("nessunCuboScelto") : braveBrowser() ? t("bluetoothBrave") : t("bluetoothSpento");
+      } else {
+        messaggio = t("erroreCollegamento", err?.message ?? String(e));
+      }
       if (!chiusa) disegnaTutto();
     }
   }
@@ -189,15 +212,21 @@ export function paginaSmart(vista: HTMLElement): () => void {
       zonaCubo.replaceChildren(
         cubo3d.palco,
         h("div", { class: "smart-sotto-cubo" },
-          pulsanteRisolto,
+          h("div", { class: "smart-azioni" }, pulsanteRisolto, pulsanteCentra),
           h("small", {}, t("cuboRisoltoNota")),
+          notaCentra,
         ),
       );
       if (sessione.cubo) void cubo3d.mostraStato(sessione.cubo);
+      if (sessione.orientamento) cubo3d.orienta(sessione.orientamento);
+      mostraCentra(!!sessione.orientamento);
     }
     const sim = sessione.simulatore;
-    tastierino.replaceChildren(...(sim ? ["U", "U'", "R", "R'", "F", "F'", "D", "D'", "L", "L'", "B", "B'"].map((m) =>
-      h("button", { class: "mossa-tasto", onclick: () => sim.gira(m) }, m)) : []));
+    tastierino.replaceChildren(...(sim ? [
+      ...["U", "U'", "R", "R'", "F", "F'", "D", "D'", "L", "L'", "B", "B'"].map((m) =>
+        h("button", { class: "mossa-tasto", onclick: (e: Event) => { (e.currentTarget as HTMLElement).blur(); sim.gira(m); } }, m)),
+      h("p", { class: "smart-nota smart-tastierino-nota" }, t("simulatoreNota")),
+    ] : []));
   }
 
   // ------------------------------------------------------------ giro di una risoluzione
@@ -258,6 +287,21 @@ export function paginaSmart(vista: HTMLElement): () => void {
     giro = { tipo: "pronto", scramble };
     disegnaGiro();
     sessione.sorgente?.chiediStato();
+    // Il primo calcolo dell'analisi prepara le sue tabelle (croce più corta, riconoscimento dei
+    // casi): si fa adesso, a cubo fermo, su una risoluzione dimostrativa intera, invece che a metà
+    // risoluzione, dove sul telefono si sentirebbe. Una volta sola per pagina.
+    if (!riscaldata) {
+      clearTimeout(riscaldamento);
+      riscaldamento = setTimeout(() => {
+        if (chiusa || giro.tipo !== "pronto" || !sessione.kp) return;
+        try {
+          analizza(sessione.kp, risoluzioneDemo(), algoritmiDi);
+          riscaldata = true;
+        } catch {
+          // si riproverà al prossimo «Pronto»
+        }
+      }, 50);
+    }
   }
 
   function annullaGiro() {
@@ -290,86 +334,222 @@ export function paginaSmart(vista: HTMLElement): () => void {
       if (stessoCubo(c, giro.obiettivo)) diventaPronto(giro.scramble);
       else disegnaGiro();
     } else if (giro.tipo === "pronto") {
-      giro = { tipo: "corre", scramble: giro.scramble, mosse: [e], livello: 0 };
+      giro = { tipo: "corre", scramble: giro.scramble, mosse: [e], livello: 0, analisi: null };
+      orologioCorsa.textContent = formatta(0);
+      // già la prima mossa può chiudere uno step (o la risoluzione, se lo scramble era di una mossa)
+      if (controllaFine()) return;
+      aggiornaPassi(giro);
       disegnaGiro();
       const scorre = () => {
         if (giro.tipo !== "corre") return;
-        orologioCorsa.textContent = formatta(performance.now() - giro.mosse[0]!.locale);
+        const trascorso = performance.now() - giro.mosse[0]!.locale;
+        orologioCorsa.textContent = formatta(trascorso);
+        if (tempoInCorso) tempoInCorso.textContent = formatta(Math.max(0, trascorso - (giro.analisi?.fasi.at(-1)?.fine ?? 0)));
         raf = requestAnimationFrame(scorre);
       };
       raf = requestAnimationFrame(scorre);
-      controllaFine();
+    } else if (giro.tipo === "riposo" || giro.tipo === "finita") {
+      // «Ho già mescolato» compare solo a cubo mescolato: si ridisegna quando cambia
+      const risolto = stessoCubo(c, kp.defaultPattern());
+      if (risolto !== eraRisolto) disegnaGiro();
     } else if (giro.tipo === "corre") {
       giro.mosse.push(e);
-      giro.livello = Math.max(giro.livello, livelloCubo(kp, c.applyAlg("z2")));
-      faseCorsa.textContent = nomeLivello(giro.livello);
-      controllaFine();
+      if (controllaFine()) return; // risolto: l'analisi completa la fa controllaFine
+      if (aggiornaPassi(giro)) disegnaGiro();
     }
   }
 
-  function controllaFine() {
-    if (giro.tipo !== "corre" || !sessione.cubo || !sessione.kp) return;
-    if (!stessoCubo(sessione.cubo, sessione.kp.defaultPattern())) return;
+  /**
+   * Finito uno step? Allora si analizza il pezzo fatto fin qui (caso, slot, tempo dello step).
+   * Dice se è cambiato qualcosa da ridisegnare.
+   */
+  function aggiornaPassi(g: Extract<Giro, { tipo: "corre" }>): boolean {
+    const kp = sessione.kp, c = sessione.cubo;
+    if (!kp || !c) return false;
+    try {
+      const livello = Math.max(g.livello, livelloCubo(kp, c.applyAlg("z2")));
+      if (livello <= g.livello) return false;
+      g.livello = livello;
+      g.analisi = analizza(kp, registrazioneDi({ d: 0, ...registrazioneCorsa(g) }), algoritmiDi);
+      return true;
+    } catch {
+      return false; // l'analisi dal vivo è un di più: se non riesce, il tempo continua a scorrere
+    }
+  }
+
+  function registrazioneCorsa(g: { scramble: string; mosse: EventoMossa[] }): Omit<RisoluzioneSmart, "d"> {
+    return {
+      s: g.scramble,
+      m: g.mosse.map((m) => m.mossa).join(" "),
+      t: tempiDallaPrima(g.mosse.map((m) => ({ locale: m.locale, cubo: m.cubo, recuperata: m.recuperata }))),
+      c: sessione.sorgente?.nome,
+    };
+  }
+
+  /** Il cubo è risolto? Allora la risoluzione si salva e si mostrano tempo e step. */
+  function controllaFine(): boolean {
+    if (giro.tipo !== "corre" || !sessione.cubo || !sessione.kp) return false;
+    if (!stessoCubo(sessione.cubo, sessione.kp.defaultPattern())) return false;
     cancelAnimationFrame(raf);
-    const tempi = tempiDallaPrima(giro.mosse.map((m) => ({ locale: m.locale, cubo: m.cubo, recuperata: m.recuperata })));
-    const salvata = stato.aggiungiRisoluzioneSmart({
-      s: giro.scramble, m: giro.mosse.map((m) => m.mossa).join(" "), t: tempi, c: sessione.sorgente?.nome,
-    });
-    giro = { tipo: "riposo" };
-    location.hash = `#/smart/r/${salvata.d}`;
+    const salvata = stato.aggiungiRisoluzioneSmart(registrazioneCorsa(giro));
+    giro = { tipo: "finita", d: salvata.d, analisi: analisiDi(sessione.kp, salvata) };
+    disegnaGiro();
+    void disegnaArchivio();
+    return true;
   }
 
-  /** Livello (0-6) → la fase che stai facendo ora. */
-  function nomeLivello(l: number): string {
-    if (l === 0) return t("faseCroce");
-    if (l <= 4) return t("faseCoppia", l);
-    return l === 5 ? t("faseOll") : t("fasePll");
+  /**
+   * «Ho già mescolato»: lo scramble è la posizione attuale del cubo (le mosse che la creano dal
+   * risolto, trovate dal risolutore). Si salta la guida e si va dritti a «Pronto».
+   */
+  async function giaMescolato() {
+    const c = sessione.cubo;
+    if (!c || !sessione.kp) return;
+    giro = { tipo: "preparo" };
+    disegnaGiro();
+    let scramble: string;
+    try {
+      const { experimentalSolve3x3x3IgnoringCenters } = await import("cubing/search");
+      // l'inverso di una U2 cubing.js lo scrive U2': per chi legge è sempre U2
+      scramble = (await experimentalSolve3x3x3IgnoringCenters(c)).invert().toString().replace(/2'/g, "2");
+    } catch {
+      // stato impossibile (una mossa persa) o risolutore non scaricato: si torna all'inizio
+      // invece di restare fermi su «Preparo lo scramble»
+      if (!chiusa && giro.tipo === "preparo") annullaGiro();
+      return;
+    }
+    if (chiusa || giro.tipo !== "preparo" || !sessione.cubo || !stessoCubo(sessione.cubo, c)) {
+      if (!chiusa && giro.tipo === "preparo") annullaGiro();
+      return;
+    }
+    diventaPronto(scramble);
   }
 
+  // --- la zona grande: come il cronometro, si tocca per iniziare ---
+  const zona = h("div", { class: "scheda smart-zona", role: "button", tabindex: "0" });
+  const sottoZona = h("div", { class: "smart-sotto-zona" });
+  const elencoPassi = h("div", { class: "smart-passi" });
   const orologioCorsa = h("div", { class: "crono-tempo smart-orologio" }, "0.00");
   const faseCorsa = h("div", { class: "smart-fase" });
+  zonaGiro.replaceChildren(zona, sottoZona, elencoPassi);
+
+  const toccaZona = (e: Event) => {
+    if ((e.target as HTMLElement).closest("button, a")) return; // i pulsanti dentro fanno da sé
+    if (giro.tipo === "riposo" || giro.tipo === "finita") void nuovaRisoluzione();
+  };
+  zona.addEventListener("click", toccaZona);
+  zona.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") toccaZona(e);
+  });
+
+  /** Gli step della risoluzione, con il tempo di ognuno (quello in corso scorre). */
+  const PASSI = 7;
+  let eraRisolto = true;
+  let tempoInCorso: HTMLElement | null = null;
+
+  function nomePasso(i: number): string {
+    if (i === 0) return t("faseCroce");
+    if (i <= 4) return t("faseCoppia", i);
+    return i === 5 ? t("faseOll") : t("fasePll");
+  }
+
+  function disegnaPassi(a: Analisi | null, finita: boolean) {
+    const fasi = a?.fasi ?? [];
+    tempoInCorso = null;
+    const righe: HTMLElement[] = [];
+    for (let i = 0; i < PASSI; i++) {
+      const f = fasi[i];
+      const fase = i === 0 ? "croce" : i <= 4 ? "f2l" : i === 5 ? "oll" : "pll";
+      if (f) {
+        const dettagli: string[] = [];
+        if (f.slot) dettagli.push(t(`slot_${f.slot}` as "slot_FR"));
+        if (f.caso) dettagli.push(nomeDelCaso(f.caso.caso));
+        if (f.look === 2) dettagli.push(t("inDueLook"));
+        righe.push(h("div", { class: `smart-passo fatto f-${fase}` },
+          h("span", { class: "smart-passo-nome" }, nomePasso(i)),
+          h("small", {}, f.saltata ? t("saltata") : dettagli.join(" · ")),
+          h("b", {}, f.saltata ? "—" : formatta(f.fine - f.inizio)),
+        ));
+      } else if (!finita && i === fasi.length) {
+        tempoInCorso = h("b", {}, "0.00");
+        righe.push(h("div", { class: `smart-passo ora f-${fase}` },
+          h("span", { class: "smart-passo-nome" }, nomePasso(i)), h("small", {}, t("passoInCorso")), tempoInCorso));
+      } else {
+        righe.push(h("div", { class: `smart-passo f-${fase}` }, h("span", { class: "smart-passo-nome" }, nomePasso(i)), h("small", {}), h("b", {}, "")));
+      }
+    }
+    elencoPassi.replaceChildren(h("div", { class: "scheda smart-righe" }, ...righe));
+  }
+
+  /** «Ho già mescolato»: solo se lo stato del cubo è noto e il cubo non è risolto. */
+  function pulsanteGiaMescolato() {
+    const { kp, cubo } = sessione;
+    eraRisolto = !kp || !cubo || stessoCubo(cubo, kp.defaultPattern());
+    if (!eraRisolto) sottoZona.append(h("button", { class: "pulsante secondario", onclick: () => void giaMescolato() }, t("hoGiaMescolato")));
+  }
 
   function disegnaGiro() {
     pulsanteRisolto.hidden = giro.tipo === "corre";
     if (!sessione.sorgente) {
-      zonaGiro.replaceChildren();
+      zonaGiro.hidden = true;
       return;
     }
+    zonaGiro.hidden = false;
+    zona.className = `scheda smart-zona ${giro.tipo}`;
+    sottoZona.replaceChildren();
+    if (giro.tipo !== "corre" && giro.tipo !== "finita") elencoPassi.replaceChildren();
     switch (giro.tipo) {
-      case "riposo":
-        zonaGiro.replaceChildren(h("button", { class: "pulsante largo verde", onclick: () => void nuovaRisoluzione() }, t("nuovaRisoluzione")));
+      case "riposo": {
+        zona.replaceChildren(
+          h("div", { class: "crono-tempo smart-orologio" }, "0.00"),
+          h("div", { class: "smart-zona-titolo" }, t("toccaPerIniziare")),
+          h("p", { class: "crono-aiuto" }, t("toccaAiuto")),
+        );
+        pulsanteGiaMescolato();
         break;
+      }
       case "preparo":
-        zonaGiro.replaceChildren(h("div", { class: "scheda smart-scheda" }, h("p", { class: "smart-nota" }, t("preparoScramble"))));
+        zona.replaceChildren(h("p", { class: "smart-nota" }, t("preparoScramble")));
         break;
       case "mescola": {
         const g = giro.guida;
         const mosse = g.passi.map((p, i) => h("span", { class: `mossa${i < g.fatte ? " fatta" : i === g.fatte && !g.errori.length ? " ora" : ""}` }, p.testo));
         const corr = correzione(g);
         const resto = restoDelPasso(g);
-        zonaGiro.replaceChildren(h("div", { class: "scheda smart-scheda" },
+        zona.replaceChildren(
           h("div", { class: "smart-titoletto" }, t("mescola")),
           h("p", { class: "smart-nota" }, giro.dalRisolto ? t("mescolaNota") : `${t("orientamento")} ${t("versoScramble")}`),
           h("div", { class: "algoritmo smart-scramble" }, ...mosse),
-          corr ? h("p", { class: "smart-errore" }, t("tornaIndietro", corr)) : resto ? h("p", { class: "smart-avviso" }, t("completaMossa", resto)) : null,
-          h("div", { class: "smart-azioni" },
-            h("button", { class: "pulsante secondario", onclick: annullaGiro }, t("annullaRisoluzione")),
-            sessione.simulatore ? h("button", { class: "pulsante", onclick: mescolaDaSolo }, t("mescolaDaSolo")) : null,
-          ),
-        ));
+          ...(corr ? [h("p", { class: "smart-errore" }, t("tornaIndietro", corr))] : resto ? [h("p", { class: "smart-avviso" }, t("completaMossa", resto))] : []),
+        );
+        sottoZona.append(
+          h("button", { class: "pulsante secondario", onclick: annullaGiro }, t("annullaRisoluzione")),
+          ...(sessione.simulatore ? [h("button", { class: "pulsante", onclick: mescolaDaSolo }, t("mescolaDaSolo"))] : []),
+        );
         break;
       }
       case "pronto":
-        zonaGiro.replaceChildren(h("div", { class: "scheda smart-scheda pronto" },
-          h("div", { class: "crono-tempo smart-orologio" }, t("pronto")),
-          h("p", { class: "smart-nota" }, t("prontoNota")),
-          h("button", { class: "pulsante secondario", onclick: annullaGiro }, t("annullaRisoluzione")),
-        ));
+        zona.replaceChildren(
+          h("div", { class: "crono-tempo smart-orologio" }, "0.00"),
+          h("div", { class: "smart-zona-titolo" }, t("pronto")),
+          h("p", { class: "crono-aiuto" }, t("prontoNota")),
+        );
+        sottoZona.append(h("button", { class: "pulsante secondario", onclick: annullaGiro }, t("annullaRisoluzione")));
         break;
       case "corre":
-        orologioCorsa.textContent = "0.00";
-        faseCorsa.textContent = nomeLivello(giro.livello);
-        zonaGiro.replaceChildren(h("div", { class: "scheda smart-scheda corre" }, orologioCorsa, faseCorsa));
+        faseCorsa.textContent = nomePasso(giro.analisi?.fasi.length ?? 0);
+        zona.replaceChildren(orologioCorsa, faseCorsa);
+        disegnaPassi(giro.analisi, false);
+        break;
+      case "finita":
+        zona.replaceChildren(
+          h("div", { class: "crono-tempo smart-orologio" }, formatta(giro.analisi.totale)),
+          h("div", { class: "smart-zona-titolo" }, t("risolto")),
+          h("p", { class: "crono-aiuto" }, t("toccaProssima")),
+        );
+        sottoZona.append(h("a", { class: "pulsante", href: `#/smart/r/${giro.d}` }, t("vediAnalisi")));
+        pulsanteGiaMescolato();
+        disegnaPassi(giro.analisi, true);
         break;
     }
   }
@@ -467,6 +647,10 @@ export function paginaSmart(vista: HTMLElement): () => void {
         disegnaGiro();
         break;
       case "batteria": disegnaCollegamento(); break;
+      case "orientamento":
+        if (sessione.orientamento) cubo3d?.orienta(sessione.orientamento);
+        mostraCentra(true);
+        break;
       case "muto":
         // il MAC l'ha già dimenticato la sessione; qui solo il messaggio
         messaggio = t("cuboMuto");
@@ -482,8 +666,18 @@ export function paginaSmart(vista: HTMLElement): () => void {
   });
 
   const tasto = (e: KeyboardEvent) => {
+    const bersaglio = e.target as HTMLElement | null;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || bersaglio?.closest?.("input, textarea, dialog")) return;
+    // barra spaziatrice: come toccare la zona (nuova risoluzione), come nel cronometro; su un
+    // pulsante o un link con il focus, invece, preme quello
+    if (e.key === " " && bersaglio?.closest?.("button, a")) return;
+    if (e.key === " " && (giro.tipo === "riposo" || giro.tipo === "finita") && sessione.sorgente) {
+      e.preventDefault();
+      void nuovaRisoluzione();
+      return;
+    }
     const sim = sessione.simulatore;
-    if (!sim || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.("input, textarea, dialog")) return;
+    if (!sim) return;
     const m = TASTI[e.key.toLowerCase()];
     if (!m) return;
     e.preventDefault();
@@ -496,6 +690,7 @@ export function paginaSmart(vista: HTMLElement): () => void {
 
   return () => {
     chiusa = true;
+    clearTimeout(riscaldamento);
     cancelAnimationFrame(raf);
     stacca();
     removeEventListener("keydown", tasto);

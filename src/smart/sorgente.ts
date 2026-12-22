@@ -23,8 +23,13 @@ export interface EventoMossa {
   recuperata?: boolean;
 }
 
+/** Orientamento del cubo dal giroscopio: assi del cubo, +X rosso, +Y blu, +Z bianco. */
+export interface Quaternione { x: number; y: number; z: number; w: number }
+
 export interface Ascolto {
   mossa(e: EventoMossa): void;
+  /** il cubo girato in mano (solo i cubi col giroscopio) */
+  orientamento?(q: Quaternione): void;
   /** lo stato completo del cubo (all'inizio e quando lo chiedi), nel sistema del cubo */
   stato(p: KPattern): void;
   batteria(percento: number): void;
@@ -81,6 +86,9 @@ export async function collegaGan(kp: KPuzzle, ascolto: Ascolto, chiediMac: Chied
       }
       case "BATTERY":
         ascolto.batteria(e.batteryLevel);
+        break;
+      case "GYRO":
+        ascolto.orientamento?.(e.quaternion);
         break;
       case "DISCONNECT":
         ascolto.chiuso();

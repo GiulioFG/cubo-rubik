@@ -8,13 +8,15 @@
 import type { KPattern, KPuzzle } from "cubing/kpuzzle";
 import { puzzle } from "../cubo/modello.ts";
 import { stato } from "../stato.ts";
-import { collegaGan, creaSimulatore, type Ascolto, type ChiediMac, type EventoMossa, type Simulatore, type Sorgente } from "./sorgente.ts";
+import { collegaGan, creaSimulatore, type Ascolto, type Quaternione, type ChiediMac, type EventoMossa, type Simulatore, type Sorgente } from "./sorgente.ts";
 import { stessoCubo } from "./stato-gan.ts";
 
 export type EventoSessione =
   | { tipo: "mossa"; e: EventoMossa }
   | { tipo: "stato" }
   | { tipo: "batteria" }
+  /** il cubo è stato girato in mano (giroscopio): l'orientamento è in `sessione.orientamento` */
+  | { tipo: "orientamento" }
   | { tipo: "collegato" }
   /** collegato, ma dal cubo non arriva niente di leggibile: quasi sempre il MAC è sbagliato */
   | { tipo: "muto"; nome: string }
@@ -31,6 +33,8 @@ class Sessione {
   kp: KPuzzle | null = null;
   /** il cubo come lo vede il cubo: bianco sopra, verde davanti */
   cubo: KPattern | null = null;
+  /** ultimo orientamento dal giroscopio (null se il cubo non ce l'ha) */
+  orientamento: Quaternione | null = null;
   private ascoltatori = new Set<Ascoltatore>();
   /** chiude l'ascolto della connessione attuale (una volta sola) */
   private chiudiAscolto: ((inatteso: boolean) => void) | null = null;
@@ -67,6 +71,7 @@ class Sessione {
       viva = false;
       this.sorgente = null;
       this.batteria = null;
+      this.orientamento = null;
       this.chiudiAscolto = null;
       this.manda({ tipo: "scollegato", inatteso });
     };
@@ -89,6 +94,11 @@ class Sessione {
         if (this.cubo && stessoCubo(this.cubo, p)) return;
         this.cubo = p;
         this.manda({ tipo: "stato" });
+      },
+      orientamento: (q: Quaternione) => {
+        if (!viva || !sentito) return;
+        this.orientamento = q;
+        this.manda({ tipo: "orientamento" });
       },
       batteria: (b: number) => {
         if (!viva || !sentito) return;
@@ -113,6 +123,7 @@ class Sessione {
       mossa: (e) => ascolto?.mossa(e),
       stato: (p) => (ascolto ? ascolto.stato(p) : (primoStato = p)),
       batteria: (b) => ascolto?.batteria(b),
+      orientamento: (q) => ascolto?.orientamento(q),
       chiuso: () => ascolto?.chiuso(),
     };
     // Il nome con cui si salva il MAC è quello che vede chiediMac (il nome del dispositivo).

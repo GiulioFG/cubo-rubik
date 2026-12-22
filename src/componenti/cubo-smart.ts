@@ -11,13 +11,16 @@
  * (vedi riproduttore.ts).
  */
 import type { KPattern } from "cubing/kpuzzle";
+import type { Object3D } from "three/src/core/Object3D.js";
+import type { Quaternion } from "three/src/math/Quaternion.js";
+import type { Quaternione } from "../smart/sorgente.ts";
 import { TwistyPlayer } from "cubing/twisty";
 import { ORIENTAMENTO } from "../cubo/modello.ts";
 import { t } from "../i18n.ts";
 import type { Registrazione } from "../smart/analisi.ts";
 import { traduci, traduciAlg } from "../smart/notazione.ts";
 import { formatta } from "../tempi.ts";
-import { liberaContesti } from "./riproduttore.ts";
+import { liberaContesti, rifinisci } from "./riproduttore.ts";
 import { h, icona } from "./ui.ts";
 
 function player(tempo: number): TwistyPlayer {
@@ -31,10 +34,24 @@ function player(tempo: number): TwistyPlayer {
     tempoScale: tempo,
   });
   p.experimentalModel.indexerConstructorRequest.set("simple");
+  rifinisci(p);
   return p;
 }
 
 // ------------------------------------------------------------------ live
+
+/** a·b, come Quaternion.multiply di three. */
+function prodotto(a: Quaternione, b: Quaternione): Quaternione {
+  return {
+    x: a.x * b.w + a.w * b.x + a.y * b.z - a.z * b.y,
+    y: a.y * b.w + a.w * b.y + a.z * b.x - a.x * b.z,
+    z: a.z * b.w + a.w * b.z + a.x * b.y - a.y * b.x,
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  };
+}
+
+/** L'inverso di un quaternione unitario (il coniugato). */
+const inverso = (q: Quaternione): Quaternione => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
 export interface CuboLive {
   palco: HTMLElement;
@@ -42,6 +59,10 @@ export interface CuboLive {
   mostraStato(cubo: KPattern): Promise<void>;
   /** Anima una mossa arrivata dal cubo ("R'", notazione del cubo). */
   mossa(m: string): void;
+  /** Il cubo girato in mano (giroscopio): il cubo sullo schermo ruota con lui. */
+  orienta(q: Quaternione): void;
+  /** La posizione attuale del cubo in mano diventa quella «dritta» (giallo sopra, verde davanti). */
+  centra(): void;
   chiudi(): void;
 }
 
@@ -57,6 +78,42 @@ export function creaCuboLive(): CuboLive {
    * sopra lo stato nuovo, che non le contiene (è la foto di prima che arrivassero).
    */
   let pendenti: string[] | null = null;
+
+  // --- giroscopio ---
+  // Il giroscopio dà l'orientamento del cubo rispetto a un riferimento suo. Conta la rotazione
+  // da quando si è «centrato» (base), riportata negli assi dello schermo: il cubo è mostrato con il
+  // giallo sopra (z2), quindi asse del cubo (x rosso, y blu, z bianco) → schermo (-x, -z, -y).
+  // I conti si fanno su quaternioni semplici: three (il suo Quaternion) arriva solo col cubo 3D.
+  let base: Quaternione | null = null;
+  let ultimo: Quaternione | null = null;
+  let voluto: Quaternione | null = null;
+  let oggetto: (Object3D & { scheduleRenderCallback?(): void }) | null = null;
+  let obiettivo: Quaternion | null = null; // `voluto` come Quaternion di three, per slerp
+  let rafGiro = 0;
+  void p.experimentalCurrentThreeJSPuzzleObject()
+    .then((o) => {
+      const ogg = o as unknown as NonNullable<typeof oggetto>;
+      oggetto = ogg;
+      obiettivo = ogg.quaternion.clone();
+      if (voluto && !rafGiro) rafGiro = requestAnimationFrame(seguiGiro);
+    })
+    .catch(() => undefined);
+  const seguiGiro = () => {
+    rafGiro = 0;
+    if (!oggetto || !obiettivo || !voluto) return;
+    obiettivo.set(voluto.x, voluto.y, voluto.z, voluto.w);
+    oggetto.quaternion.slerp(obiettivo, 0.35); // morbido, senza scatti fra un dato e l'altro
+    // le luci (aspetto-cubo.ts) girano al contrario: restano ferme rispetto allo schermo
+    (oggetto.userData.luci as Object3D | undefined)?.quaternion.copy(oggetto.quaternion).invert();
+    oggetto.scheduleRenderCallback?.();
+    if (oggetto.quaternion.angleTo(obiettivo) > 0.002) rafGiro = requestAnimationFrame(seguiGiro);
+  };
+  const aggiornaGiro = () => {
+    if (!ultimo || !base) return;
+    const rel = prodotto(base, ultimo);
+    voluto = { x: -rel.x, y: -rel.z, z: -rel.y, w: rel.w };
+    if (!rafGiro) rafGiro = requestAnimationFrame(seguiGiro);
+  };
 
   return {
     palco,
@@ -103,9 +160,22 @@ export function creaCuboLive(): CuboLive {
       }
       p.experimentalAddMove(app, { cancel: false });
     },
+    orienta(q) {
+      const l = Math.hypot(q.x, q.y, q.z, q.w);
+      if (!(l > 0)) return; // dato rotto: si ignora
+      ultimo = { x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l };
+      base ??= inverso(ultimo); // la prima volta: com'è adesso è «dritto»
+      aggiornaGiro();
+    },
+    centra() {
+      if (!ultimo) return;
+      base = inverso(ultimo);
+      aggiornaGiro();
+    },
     chiudi() {
       versione++;
       pendenti = null;
+      cancelAnimationFrame(rafGiro);
       p.pause();
       void liberaContesti(p);
     },
