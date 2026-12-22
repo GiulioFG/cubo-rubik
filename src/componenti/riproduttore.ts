@@ -45,7 +45,21 @@ function nuovoPlayer(): TwistyPlayer {
   });
   // «simple»: una mossa alla volta, nell'ordine scritto. Così foglia n = n-esima mossa del testo.
   p.experimentalModel.indexerConstructorRequest.set("simple");
+  rifinisci(p);
   return p;
+}
+
+/**
+ * Dà al cubo di un player l'aspetto dell'app (aspetto-cubo.ts). Il modulo, con la parte di three
+ * che gli serve, si carica solo quando c'è un cubo da mostrare; fino ad allora il player resta
+ * invisibile, così non si vede il cubo piatto di cubing.js per un attimo.
+ */
+export function rifinisci(p: TwistyPlayer): void {
+  p.style.visibility = "hidden";
+  void import("./aspetto-cubo.ts")
+    .then((m) => m.abbellisci(p))
+    .catch(() => undefined) // senza il modulo (offline e mai scaricato): il cubo di cubing.js
+    .finally(() => (p.style.visibility = ""));
 }
 
 const VELOCITA = [0.5, 1, 1.5, 2];

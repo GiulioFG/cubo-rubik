@@ -640,10 +640,11 @@ img { display: block; }
   background: var(--bg); color: var(--testo); font: 17px var(--mono);
 }
 .smart-azioni { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
-.palco-live { touch-action: auto; }
+.palco-live { touch-action: auto; height: min(72vw, 30dvh, 340px); }
 .smart-sotto-cubo { display: grid; justify-items: center; gap: 6px; text-align: center; margin: 4px 0 8px; }
 .smart-sotto-cubo small { color: var(--testo-3); font-size: 12px; max-width: 320px; }
-.smart-tastierino { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 12px; }
+.smart-tastierino { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
+.smart-tastierino-nota { grid-column: 1 / -1; margin: 4px 2px 0; font-size: 13px; }
 .smart-tastierino:empty { display: none; }
 .mossa-tasto {
   min-height: 44px; border-radius: 10px; background: var(--superficie); box-shadow: var(--ombra);
@@ -652,8 +653,6 @@ img { display: block; }
 .mossa-tasto:active { background: var(--accento-velo); }
 .smart-giro { margin-top: 12px; }
 .smart-scheda { padding: 14px 16px; display: grid; gap: 10px; }
-.smart-scheda.pronto, .smart-scheda.corre { justify-items: center; text-align: center; padding: 24px 16px; }
-.smart-scheda.pronto .smart-orologio { color: var(--verde); font-size: clamp(40px, 12vw, 64px); }
 .smart-titoletto { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--testo-2); margin-top: 4px; }
 .smart-titoletto small { text-transform: none; font-weight: 500; letter-spacing: 0; }
 .smart-scramble { font-size: 20px; }
@@ -707,3 +706,49 @@ a.smart-caso span { color: var(--accento); }
 .smart-mosse { font: 14px/1.5 var(--mono); color: var(--testo-2); word-spacing: 0.15em; overflow-wrap: anywhere; }
 .smart-fase-scheda .pulsante { justify-self: start; }
 .smart-elimina { margin-top: 24px; color: #d70015; }
+
+/* ---------- cubo smart: zona da toccare e step dal vivo ---------- */
+.smart-zona {
+  min-height: min(30dvh, 250px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 22px 16px;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: box-shadow 0.15s;
+}
+.smart-zona.riposo, .smart-zona.finita { cursor: pointer; }
+.smart-zona.mescola { align-items: stretch; text-align: left; justify-content: flex-start; min-height: 0; }
+.smart-zona .smart-orologio { font-size: clamp(56px, 18vw, 96px); }
+.smart-zona-titolo { font-size: 21px; font-weight: 700; }
+.smart-zona.riposo { box-shadow: inset 0 0 0 2px var(--linea); }
+.smart-zona.pronto { box-shadow: inset 0 0 0 3px var(--verde); }
+.smart-zona.pronto .smart-orologio, .smart-zona.pronto .smart-zona-titolo { color: var(--verde); }
+.smart-zona.corre .smart-fase { font-size: 22px; }
+.smart-zona.corre, .smart-zona.finita, .smart-zona.preparo { min-height: 0; padding: 18px 16px; }
+.smart-zona.finita .smart-orologio { color: var(--verde); }
+.smart-sotto-zona { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.smart-sotto-zona:empty { display: none; }
+.smart-passi { margin-top: 12px; }
+.smart-passi:empty { display: none; }
+.smart-passo {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px 11px 13px;
+  border-left: 3px solid transparent;
+  color: var(--testo-3);
+}
+.smart-passo + .smart-passo { border-top: 0.5px solid var(--linea); }
+.smart-passo-nome { font-weight: 650; }
+.smart-passo small { font-size: 13px; color: var(--testo-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smart-passo b { font: 650 17px var(--mono); font-variant-numeric: tabular-nums; }
+.smart-passo.fatto { color: var(--testo); border-left-color: var(--fase); }
+.smart-passo.ora { color: var(--testo); border-left-color: var(--fase); background: color-mix(in srgb, var(--fase) 14%, transparent); }
+.smart-passo.ora b { color: var(--fase); }
